@@ -40,7 +40,7 @@ export function SettingsPage() {
             <div>
               <h2 className="text-lg font-bold text-white">System Architecture & Pipeline Status</h2>
               <p className="text-xs text-slate-400">
-                Mandi-to-Market Supply Chain Optimizer v2.0 • Production Service
+                Mandi-to-Market Supply Chain Automation • Terraform + Ansible + Nagios on AWS EC2
               </p>
             </div>
           </div>
@@ -114,32 +114,33 @@ export function SettingsPage() {
               Custom Lightweight AI Agent
             </h3>
             <span className="text-xs font-mono text-purple-300 bg-purple-500/10 px-2 py-0.5 rounded border border-purple-500/20">
-              Active
+              {health?.ai?.llm_configured ? "OpenRouter connected" : "Database mode"}
             </span>
           </div>
 
           <p className="text-xs text-slate-400">
-            Native Python AI architecture with intent recognition, SQL query tools, and grounded answer synthesis.
+            The LLM only chooses a database tool and explains its results; every figure comes from SQLite and is
+            checked before it is shown. Without an API key the assistant answers directly from the database.
           </p>
 
           <div className="space-y-2 text-xs">
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-              <span className="text-slate-400">Agent Framework</span>
-              <span className="font-semibold text-white">Custom Native Python (Zero-overhead)</span>
+              <span className="text-slate-400">Question understanding</span>
+              <span className="font-semibold text-white">Keyword + synonym extraction, OpenRouter planner</span>
             </div>
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-              <span className="text-slate-400">NLU Intent Classifier</span>
-              <span className="font-semibold text-white">OpenRouter LLM + Deterministic Router Fallback</span>
+              <span className="text-slate-400">Database grounding</span>
+              <span className="font-semibold text-emerald-400">12 read-only SQLite tools</span>
             </div>
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-              <span className="text-slate-400">Database Grounding</span>
-              <span className="font-semibold text-emerald-400">Parametric SQLite Query Tools</span>
+              <span className="text-slate-400">Safety net</span>
+              <span className="font-semibold text-white">Number check + database fallback</span>
             </div>
           </div>
         </motion.div>
       </div>
 
-      {/* Cloud & Kubernetes Deployment Box */}
+      {/* Infrastructure automation box */}
       <motion.div
         initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
@@ -149,30 +150,33 @@ export function SettingsPage() {
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-white flex items-center gap-2">
             <Cloud className="w-4 h-4 text-blue-400" />
-            Cloud & Production Deployment Blueprint
+            Infrastructure & Deployment Automation
           </h3>
           <span className="text-xs font-mono text-blue-300 bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20">
-            AWS EKS Ready
+            AWS EC2
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-mono">
           <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
-            <span className="font-bold text-slate-300 block">1. Docker Multi-Stage</span>
+            <span className="font-bold text-slate-300 block">1. Terraform</span>
             <p className="text-[11px] text-slate-400 font-sans">
-              Compiles React SPA with Vite and bundles with FastAPI into a single lightweight production container.
+              Creates the VPC, subnet, internet gateway, security groups, IAM role and two EC2 servers
+              (application + monitoring) from code.
             </p>
           </div>
           <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
-            <span className="font-bold text-slate-300 block">2. AWS ECR / EKS</span>
+            <span className="font-bold text-slate-300 block">2. Ansible</span>
             <p className="text-[11px] text-slate-400 font-sans">
-              Pre-configured Kubernetes manifests in <code className="text-emerald-400">k8s/</code> for automated pod deployment.
+              Installs packages, deploys FastAPI as a systemd service, publishes the React build through
+              Nginx, and keeps secrets in Ansible Vault.
             </p>
           </div>
           <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
-            <span className="font-bold text-slate-300 block">3. AWS LoadBalancer</span>
+            <span className="font-bold text-slate-300 block">3. Nagios</span>
             <p className="text-[11px] text-slate-400 font-sans">
-              Kubernetes Service exposed via AWS Network / Application Load Balancer with health checks on <code className="text-emerald-400">/api/health</code>.
+              Monitors server availability, CPU, memory, disk, Nginx, the FastAPI service and the
+              <code className="text-emerald-400"> /api/health</code> endpoint, raising WARNING and CRITICAL alerts.
             </p>
           </div>
         </div>
