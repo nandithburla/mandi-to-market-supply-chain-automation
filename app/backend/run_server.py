@@ -1,6 +1,9 @@
 """
-Server runner for Mandi-to-Market Supply Chain Optimizer.
-Launches FastAPI backend and serves production frontend SPA static assets.
+Local development runner for Mandi-to-Market Supply Chain Automation.
+
+On the servers, systemd starts uvicorn directly and Nginx serves the React build.
+This script is only for running everything on one machine during development:
+it starts FastAPI and, if app/frontend/dist exists, also serves the React build.
 """
 
 import os
@@ -17,7 +20,7 @@ sys.path.insert(0, str(ROOT_DIR))
 from src.api import app
 
 # Mount static files if frontend/dist exists (production mode)
-FRONTEND_DIST = ROOT_DIR / "frontend" / "dist"
+FRONTEND_DIST = ROOT_DIR.parent / "frontend" / "dist"
 if FRONTEND_DIST.exists():
     if (FRONTEND_DIST / "assets").exists():
         app.mount("/assets", StaticFiles(directory=str(FRONTEND_DIST / "assets")), name="assets")
@@ -34,6 +37,6 @@ if FRONTEND_DIST.exists():
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8000))
-    host = os.environ.get("HOST", "0.0.0.0")
+    host = os.environ.get("HOST", "127.0.0.1")
     print(f"Starting Mandi-to-Market API Server on http://{host}:{port}")
     uvicorn.run("src.api:app", host=host, port=port, reload=False)

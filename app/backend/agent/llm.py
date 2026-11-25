@@ -1,7 +1,6 @@
 import os
 
 import requests
-import streamlit as st
 
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
@@ -9,12 +8,7 @@ MODEL = "openrouter/free"
 
 
 def get_api_key():
-    try:
-        if "OPENROUTER_API_KEY" in st.secrets:
-            return st.secrets["OPENROUTER_API_KEY"]
-    except Exception:
-        pass
-
+    # The key is supplied only through the environment (systemd EnvironmentFile on the server).
     return os.getenv("OPENROUTER_API_KEY")
 
 

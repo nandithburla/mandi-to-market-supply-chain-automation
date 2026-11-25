@@ -1,0 +1,7 @@
+# Development / testing / data-pipeline dependencies (NOT installed on the servers).
+-r requirements.txt
+pytest==9.2.0
+# FastAPI's TestClient needs an HTTP client; Starlette accepts the long-established httpx.
+httpx==0.28.1
+# Only needed to rebuild the database from data/raw (the weather file is .xlsx).
+openpyxl==3.1.5

@@ -1,0 +1,12 @@
+# Runtime dependencies for the FastAPI backend (installed on the application server).
+# Versions are pinned to exactly what passed the full test suite on Python 3.14 (Ubuntu 26.04).
+# Streamlit and Plotly are intentionally NOT listed: the React frontend replaced the old
+# Streamlit dashboard, and the API never used Plotly output.
+fastapi==0.165.0
+uvicorn==0.54.0
+pydantic==2.14.4
+pandas==3.1.1
+numpy==2.5.5
+statsmodels==0.15.0
+scikit-learn==1.9.1
+requests==2.34.2

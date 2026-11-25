@@ -11,7 +11,7 @@ from typing import Optional, List, Dict, Any
 from pathlib import Path
 
 from src import config, analytics
-from dashboard import kpis
+from src import kpis
 from agent.agent import ask_agent
 
 def get_db_connection() -> sqlite3.Connection:
