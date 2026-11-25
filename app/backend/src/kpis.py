@@ -162,8 +162,15 @@ def compute_mandi_risk_scores(
 
 
 def classify_risk(score: float) -> str:
-    """Classify a 0-100 risk score into Low/Medium/High/Critical bands."""
-    for category, (low, high) in config.RISK_BANDS.items():
-        if low <= score <= high:
+    """Classify a 0-100 risk score into Low/Medium/High/Critical bands.
+
+    Bands are continuous: each band covers (previous upper bound, its own upper bound], with Low
+    starting at 0 - so every score from 0 to 100 gets exactly one category. Only a missing score
+    (NaN/None) is "Unknown".
+    """
+    if score is None or pd.isna(score):
+        return "Unknown"
+    for category, (_, upper) in config.RISK_BANDS.items():
+        if score <= upper:
             return category
-    return "Unknown"
+    return list(config.RISK_BANDS)[-1]  # scores are scaled to 0-100; anything above stays Critical

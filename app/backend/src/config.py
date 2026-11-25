@@ -89,12 +89,17 @@ RISK_WEIGHTS = {
     "weather_anomaly": 0.20,
 }
 
+# Continuous, non-overlapping bands: (lower bound EXCLUSIVE, upper bound INCLUSIVE); Low also includes 0.
+#   Low: 0-30   Medium: >30-60   High: >60-80   Critical: >80-100
+# The original integer ranges (0-30, 31-60, 61-80, 81-100) left gaps, so a score such as 30.19
+# belonged to no band and was shown as "Unknown".
 RISK_BANDS = {
     "Low": (0, 30),
-    "Medium": (31, 60),
-    "High": (61, 80),
-    "Critical": (81, 100),
+    "Medium": (30, 60),
+    "High": (60, 80),
+    "Critical": (80, 100),
 }
+RISK_BAND_LABELS = {"Low": "0-30", "Medium": ">30-60", "High": ">60-80", "Critical": ">80-100"}
 
 # ---------------------------------------------------------------------------
 # Logging

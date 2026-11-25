@@ -208,19 +208,19 @@ export function RiskPage({ data, isLoading, error, onCropChange, onRetry }) {
 
           <div className="mt-4 pt-3 border-t border-slate-800 text-[11px] text-slate-400 space-y-1">
             <div className="flex justify-between">
-              <span>Low (0-30)</span>
+              <span>Low (0–30)</span>
               <span className="font-bold text-emerald-400">{category_counts.Low || 0} Mandis</span>
             </div>
             <div className="flex justify-between">
-              <span>Medium (31-60)</span>
+              <span>Medium (&gt;30–60)</span>
               <span className="font-bold text-yellow-400">{category_counts.Medium || 0} Mandis</span>
             </div>
             <div className="flex justify-between">
-              <span>High (61-80)</span>
+              <span>High (&gt;60–80)</span>
               <span className="font-bold text-amber-400">{category_counts.High || 0} Mandis</span>
             </div>
             <div className="flex justify-between">
-              <span>Critical (81-100)</span>
+              <span>Critical (&gt;80–100)</span>
               <span className="font-bold text-rose-400">{category_counts.Critical || 0} Mandis</span>
             </div>
           </div>

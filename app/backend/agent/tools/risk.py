@@ -17,7 +17,7 @@ def _load(sql: str, date_col: str) -> pd.DataFrame:
 def risk_ranking(ents: Entities) -> ToolResult:
     if ents.unknown_mandi:
         return unknown_mandi_result("risk", ents)
-    from src import kpis
+    from src import config, kpis
 
     pf = _load("SELECT mandi_id, modal_price, msp_gap_pct, price_date FROM price_features", "price_date")
     af = _load("SELECT mandi_id, quantity_quintal, arrival_date FROM arrivals_features", "arrival_date")
@@ -46,7 +46,7 @@ def risk_ranking(ents: Entities) -> ToolResult:
 
     res = ToolResult("risk", rows=rows, filters=ents.to_filters(), empty=not rows)
     res.facts = {
-        "score_scale": "0-100 (Low 0-30, Medium 31-60, High 61-80, Critical 81-100)",
+        "score_scale": "0-100 (" + ", ".join(f"{k} {v}" for k, v in config.RISK_BAND_LABELS.items()) + ")",
         "formula": "35% MSP pressure + 25% price volatility + 20% arrival variability + 20% weather variability",
         "mandis_by_category_all": {k: int(v) for k, v in category_counts.items()},
         "ranking": "lowest risk first" if ents.order == "asc" else "highest risk first",
