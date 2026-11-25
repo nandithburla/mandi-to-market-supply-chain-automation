@@ -115,6 +115,8 @@ def write_report(cur: dict, cmp: dict | None, path: Path):
     L = ["# Market Value Investigation: one arrival matched to several prices", "",
          f"Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} by "
          "`app/backend/scripts/investigate_market_value.py` (read-only; nothing was changed).", "",
+         "Analysed database: the build with corrected crop labels and the ORIGINAL market-value join, i.e. the "
+         "state before Rule A (`rebuild_and_validate.sh` → `cropfix`).", "",
          "`market_value` = `arrivals_features` LEFT JOIN `price_features` on (mandi_id, crop, date), "
          "then `estimated_market_value = quantity_quintal x modal_price`.", ""]
 
@@ -190,9 +192,9 @@ def write_report(cur: dict, cmp: dict | None, path: Path):
           "sold once. So the correct relationship is **many arrivals → one price per (mandi, crop, date)**: "
           "aggregate the price observations first, then join. De-duplication alone (rule C) would throw away real "
           "observations; the current many-to-many join counts the same quantity several times.",
-          "- **Proposed correction (not applied):** in `feature_engineering.build_market_value`, average modal price "
-          "(and recompute MSP gap / below-MSP from that average) per (mandi, crop, date) before the LEFT JOIN, and add a "
-          "test that `market_value` has exactly one row per arrival.", ""]
+          "- **Correction (Rule A, approved and applied):** `feature_engineering.build_market_value` now averages modal "
+          "price (and recomputes MSP gap / below-MSP from that average) per (mandi, crop, date) before the LEFT JOIN; "
+          "tests assert one market-value row per arrival. Before/after figures: `database_validation.md`, section 10.", ""]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(L) + "\n", encoding="utf-8")
 

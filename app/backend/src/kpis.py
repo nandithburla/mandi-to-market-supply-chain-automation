@@ -20,9 +20,20 @@ def total_arrivals_quintal(arrivals: pd.DataFrame) -> float:
 
 
 def total_market_value(market_value: pd.DataFrame) -> float:
-    """Total estimated market value = SUM(quantity_quintal * modal_price)
-    over rows where a matching price record exists."""
+    """Total ESTIMATED market value = SUM(quantity_quintal * average same-day modal price)
+    over arrivals that have a price for their mandi, crop and day. One row per arrival
+    (see feature_engineering.build_market_value). Not transaction revenue."""
     return float(market_value["estimated_market_value"].sum(skipna=True))
+
+
+def market_value_coverage_pct(market_value: pd.DataFrame) -> float:
+    """Share of arrival QUANTITY that has a same-day price and is therefore included in the
+    estimated market value. Must be shown next to the estimate."""
+    total = market_value["quantity_quintal"].sum()
+    if not total:
+        return float("nan")
+    priced = market_value.loc[market_value["modal_price"].notna(), "quantity_quintal"].sum()
+    return float(priced / total * 100)
 
 
 def avg_modal_price(prices: pd.DataFrame) -> float:

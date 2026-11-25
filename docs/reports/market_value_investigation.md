@@ -1,6 +1,8 @@
 # Market Value Investigation: one arrival matched to several prices
 
-Generated: 2026-11-25 20:34 UTC by `app/backend/scripts/investigate_market_value.py` (read-only; nothing was changed).
+Generated: 2026-11-25 20:46 UTC by `app/backend/scripts/investigate_market_value.py` (read-only; nothing was changed).
+
+Analysed database: the build with corrected crop labels and the ORIGINAL market-value join, i.e. the state before Rule A (`rebuild_and_validate.sh` → `cropfix`).
 
 `market_value` = `arrivals_features` LEFT JOIN `price_features` on (mandi_id, crop, date), then `estimated_market_value = quantity_quintal x modal_price`.
 
@@ -89,5 +91,5 @@ Only 9.08% of arrival quantity has a same-day price at all, so every option valu
 - Every extra row comes from arrivals whose (mandi, crop, date) has more than one price record.
 - Those price records are **separate observations**, not copy-paste duplicates: each has its own record_id and, in most keys, a different modal price. Price records have no variety, grade or session field (arrival records have a variety, but prices cannot be linked to it), and their district is unreliable, so no price record can be matched to a specific arrival lot.
 - A mandi's modal price is a single representative price per commodity per day, and an arrival lot is sold once. So the correct relationship is **many arrivals → one price per (mandi, crop, date)**: aggregate the price observations first, then join. De-duplication alone (rule C) would throw away real observations; the current many-to-many join counts the same quantity several times.
-- **Proposed correction (not applied):** in `feature_engineering.build_market_value`, average modal price (and recompute MSP gap / below-MSP from that average) per (mandi, crop, date) before the LEFT JOIN, and add a test that `market_value` has exactly one row per arrival.
+- **Correction (Rule A, approved and applied):** `feature_engineering.build_market_value` now averages modal price (and recomputes MSP gap / below-MSP from that average) per (mandi, crop, date) before the LEFT JOIN; tests assert one market-value row per arrival. Before/after figures: `database_validation.md`, section 10.
 

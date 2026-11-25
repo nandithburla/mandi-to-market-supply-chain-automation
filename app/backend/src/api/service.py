@@ -145,6 +145,7 @@ class MarketService:
 
         tot_arr = kpis.total_arrivals_quintal(arr_f)
         tot_mv = kpis.total_market_value(mv_f)
+        mv_coverage = kpis.market_value_coverage_pct(mv_f)
         avg_price = kpis.avg_modal_price(price_f)
         pct_below = kpis.pct_below_msp(price_f)
 
@@ -211,6 +212,9 @@ class MarketService:
             "kpis": {
                 "total_arrivals_quintal": round(tot_arr, 2),
                 "total_market_value": round(tot_mv, 2),
+                # the estimate only covers arrivals with a same-day price - always show both
+                "market_value_coverage_pct": round(mv_coverage, 1) if pd.notna(mv_coverage) else None,
+                "market_value_basis": "Estimated from average recorded same-day prices; not transaction revenue",
                 "avg_modal_price": round(avg_price, 2) if pd.notna(avg_price) else None,
                 "pct_below_msp": round(pct_below, 1) if pd.notna(pct_below) else None,
                 "avg_risk_score": round(avg_risk, 1) if avg_risk is not None else None,

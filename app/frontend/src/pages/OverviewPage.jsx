@@ -76,12 +76,20 @@ export function OverviewPage({ data, isLoading, error, onRetry }) {
           helpText="Sum of arrival quantities (Quintals) across selected Mandis and crops."
         />
         <KpiCard
-          title="Est. Market Value"
+          title="Est. Market Value*"
           value={formatCurrency(kpis.total_market_value)}
-          subtext="Quantity x Modal Price"
+          subtext={
+            kpis.market_value_coverage_pct != null
+              ? `*Only ${kpis.market_value_coverage_pct}% of arrival qty has a same-day price`
+              : "*Priced arrivals only"
+          }
           icon={IndianRupee}
           colorScheme="blue"
-          helpText="Total transaction turnover calculated on matched daily price and arrival records."
+          helpText={
+            "Estimate, not transaction revenue: arrival quantity × the AVERAGE recorded modal price for the " +
+            "same mandi, crop and day. Arrivals without a same-day price are not included, so this does not " +
+            `represent the whole market (coverage: ${kpis.market_value_coverage_pct ?? "—"}% of arrival quantity).`
+          }
         />
         <KpiCard
           title="Avg Modal Price"

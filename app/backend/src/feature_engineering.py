@@ -64,21 +64,62 @@ def build_weather_daily(weather: pd.DataFrame) -> pd.DataFrame:
     return daily
 
 
-def build_market_value(arrivals_features: pd.DataFrame, price_features: pd.DataFrame) -> pd.DataFrame:
-    """Estimate market value of arrivals by joining same-day, same-Mandi,
-    same-crop modal price onto arrival volume.
+PRICE_KEY = ["mandi_id", "crop", "price_date"]
 
-    Estimated Market Value = Quantity (Quintal) x Modal Price (per Quintal)
 
-    Where no matching price exists for that exact (mandi, crop, date)
-    combination, the value is left as NaN rather than guessed - the
-    dashboard reports the matched coverage % transparently.
+def average_daily_prices(price_features: pd.DataFrame) -> pd.DataFrame:
+    """One representative price per (mandi, crop, date): the average of all modal-price
+    records reported for that key.
+
+    A key can have several price records (separate reports with their own record_id and
+    usually different prices). Nothing in the data links a record to a particular arrival
+    lot, so they are averaged - see docs/reports/market_value_investigation.md (Rule A).
+    MSP gap and below-MSP are recomputed from the averaged price.
     """
-    price_key = price_features[["mandi_id", "crop", "price_date", "modal_price", "msp_per_quintal", "msp_gap", "msp_gap_pct", "below_msp"]].rename(
-        columns={"price_date": "arrival_date"}
+    daily = (
+        price_features.groupby(PRICE_KEY, dropna=True)
+        .agg(modal_price=("modal_price", "mean"),
+             msp_per_quintal=("msp_per_quintal", "mean"),
+             price_records_averaged=("modal_price", "size"))
+        .reset_index()
     )
-    merged = arrivals_features.merge(price_key, on=["mandi_id", "crop", "arrival_date"], how="left")
+    daily["msp_gap"] = daily["modal_price"] - daily["msp_per_quintal"]
+    daily["msp_gap_pct"] = np.where(
+        daily["msp_per_quintal"].notna() & (daily["msp_per_quintal"] != 0),
+        daily["msp_gap"] / daily["msp_per_quintal"] * 100,
+        np.nan,
+    )
+    daily["below_msp"] = daily["msp_gap"] < 0
+    return daily
+
+
+def build_market_value(arrivals_features: pd.DataFrame, price_features: pd.DataFrame) -> pd.DataFrame:
+    """Estimate the market value of arrivals from the average recorded price.
+
+    Estimated Market Value = Quantity (Quintal) x average Modal Price (per Quintal) of the
+    same mandi, crop and day.
+
+    Rule A: price records are first averaged to ONE price per (mandi, crop, date), then joined,
+    so every arrival appears exactly once and is valued exactly once (many arrivals -> one price).
+    The original pipeline joined every price record, which repeated arrivals on days with
+    several price reports and counted their quantity more than once.
+
+    This is an ESTIMATE based on recorded prices, not transaction revenue. Arrivals with no
+    same-day price for their mandi and crop keep a NaN value (never guessed); the coverage is
+    reported alongside the total (kpis.market_value_coverage_pct).
+    """
+    daily = average_daily_prices(price_features).rename(columns={"price_date": "arrival_date"})
+    price_cols = ["modal_price", "msp_per_quintal", "msp_gap", "msp_gap_pct", "below_msp", "price_records_averaged"]
+    merged = arrivals_features.merge(
+        daily[["mandi_id", "crop", "arrival_date"] + price_cols],
+        on=["mandi_id", "crop", "arrival_date"], how="left",
+        validate="many_to_one",   # raises if a key ever has more than one price after averaging
+    )
+    if len(merged) != len(arrivals_features):
+        raise ValueError("market_value must have exactly one row per arrival")
     merged["estimated_market_value"] = merged["quantity_quintal"] * merged["modal_price"]
-    match_rate = merged["modal_price"].notna().mean() * 100
-    logger.info("market_value: price match rate = %.2f%%", match_rate)
+    matched = merged["modal_price"].notna()
+    logger.info("market_value: %s/%s arrivals have a same-day price (%.2f%% of quantity)",
+                int(matched.sum()), len(merged),
+                merged.loc[matched, "quantity_quintal"].sum() / merged["quantity_quintal"].sum() * 100)
     return merged

@@ -60,10 +60,17 @@ SELECT
     SUM(a.quantity_quintal)              AS total_arrivals_quintal,
     COUNT(DISTINCT a.crop)               AS distinct_crops,
     COUNT(DISTINCT a.arrival_date)       AS active_days,
-    AVG(mv.estimated_market_value)       AS avg_market_value_per_record
+    AVG(mv.estimated_market_value)       AS avg_market_value_per_record,
+    -- estimated value from average recorded same-day prices (not revenue), and how much of
+    -- this mandi's arrival quantity actually had such a price
+    SUM(mv.estimated_market_value)       AS total_estimated_market_value,
+    ROUND(100.0 * SUM(CASE WHEN mv.modal_price IS NOT NULL THEN a.quantity_quintal ELSE 0 END)
+          / NULLIF(SUM(a.quantity_quintal), 0), 2) AS price_coverage_pct
 FROM arrivals_features a
+-- one market_value row per arrival (Rule A), so joining on arrival_id never repeats an arrival.
+-- The original join on (mandi, date, crop) repeated each arrival once per other arrival that day.
 LEFT JOIN market_value mv
-    ON a.mandi_id = mv.mandi_id AND a.arrival_date = mv.arrival_date AND a.crop = mv.crop
+    ON a.arrival_id = mv.arrival_id
 GROUP BY a.mandi_id, a.mandi_name, a.district, a.state;
 
 

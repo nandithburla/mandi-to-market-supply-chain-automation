@@ -1,11 +1,15 @@
 # Database Rebuild Validation Report
 
-Generated: 2026-11-25 20:38 UTC by `app/backend/scripts/compare_databases.py`
+Generated: 2026-11-25 20:46 UTC by `app/backend/scripts/compare_databases.py`
 
-**Change validated:** crop-name normalisation now merges Kanak→Wheat, Makki→Maize, Narma→Cotton, Dhaan→Rice, चावल→Rice, and moves Ganne from Wheat to Sugarcane. Nothing else in the pipeline changed.
+**Changes validated:**
+1. Crop-name normalisation merges Kanak→Wheat, Makki→Maize, Narma→Cotton, Dhaan→Rice, चावल→Rice, and moves Ganne from Wheat to Sugarcane (sections 3–9).
+2. Market value (Rule A): price records are averaged per (mandi, crop, date) before joining to arrivals, so each arrival is valued exactly once; the per-mandi view joins on `arrival_id` (section 10).
+3. Risk bands are continuous (Low 0–30, Medium >30–60, High >60–80, Critical >80–100); risk *scores* are unchanged (section 8).
 
-- **before** = rebuilt from `data/raw` with the original rules (proven identical to the original repository's database in section 2)
-- **after** = rebuilt from `data/raw` with the corrected rules (the database now shipped in this repository)
+- **before** = rebuilt from `data/raw` with the original code and rules (proven identical to the original repository's database in section 2)
+- **crop fix only** = original code with the corrected crop rules (used to isolate Rule A in section 10)
+- **after** = current code: both changes (the database now shipped in this repository)
 
 ## Summary
 
@@ -20,8 +24,10 @@ Generated: 2026-11-25 20:38 UTC by `app/backend/scripts/compare_databases.py`
 | Crop totals reconcile exactly with re-grouped raw rows | **PASS** |
 | Mandi risk scores unchanged | **PASS** |
 | Cleaning removals identical and fully explained by duplicates | **PASS** |
+| Rule A changes only market_value and the per-mandi view | **PASS** |
+| Each arrival appears and is valued exactly once (table and per-mandi view) | **PASS** |
 
-**Overall: ALL MUST-MATCH CHECKS PASSED.** Crop-level statistics, market-value matching and the crop count change for documented reasons (sections 3, 7, 8).
+**Overall: ALL MUST-MATCH CHECKS PASSED.** Crop-level statistics, the crop count and the estimated market value change for documented reasons (sections 3, 7, 8, 10).
 
 ## 1. Raw datasets preserved
 
@@ -66,14 +72,14 @@ Rebuilding from `data/raw` with the **original** crop rules must reproduce the d
 - `arrivals_features`: `arrival_quantity` 642 cells (e.g. `arrivals_features.arrival_quantity`: np.float64(3.837) vs np.float64(3.8369999999999997))
 - `market_value`: `arrival_quantity` 646 cells (e.g. `market_value.arrival_quantity`: np.float64(3.837) vs np.float64(3.8369999999999997))
 
-## 3. Row counts: before vs after the crop-name correction
+## 3. Row counts: before vs after
 
 | Table / view | Before | After | Δ | Status |
 |---|---|---|---|---|
 | `arrivals_clean` | 25,000 | 25,000 | 0 | unchanged |
 | `arrivals_features` | 19,996 | 19,996 | 0 | unchanged |
 | `mandis` | 57 | 57 | 0 | unchanged |
-| `market_value` | 20,066 | 20,092 | 26 | expected — see explanation below |
+| `market_value` | 20,066 | 19,996 | -70 | expected — see explanation below |
 | `msp` | 7 | 7 | 0 | unchanged |
 | `msp_reference` | 12 | 7 | -5 | expected — see explanation below |
 | `price_features` | 10,258 | 10,258 | 0 | unchanged |
@@ -90,7 +96,7 @@ Rebuilding from `data/raw` with the **original** crop rules must reproduce the d
 **PASS** — no record was added to or removed from any base table. Row-count changes are only in tables/views that are *grouped or joined by crop*:
 - `msp_reference` has one row per crop label, so merging local names reduces it to the canonical crops.
 - `vw_daily_arrivals` and `vw_daily_prices` group by (date, mandi, crop): rows that were split across two labels for the same crop are now one group.
-- `market_value` is a LEFT JOIN of arrivals to prices on (mandi, crop, date). With unified labels, more arrivals find their same-day price, and where a key has several price records the join produces one row per match (this duplication behaviour is unchanged from the original pipeline).
+- `market_value`: the original pipeline joined every price record to every arrival with the same (mandi, crop, date), repeating arrivals on days with several price reports (19,996 arrivals → 20,066 rows). Rule A averages price records per (mandi, crop, date) first, so it now has exactly one row per arrival (19,996). Section 10 isolates this change.
 
 ## 4. Exactly what changed inside the base tables
 
@@ -271,7 +277,7 @@ Why they change:
 | KPI | Before | After | Result |
 |---|---|---|---|
 | Total arrivals (qtl) | 4,965,316.70 | 4,965,316.70 | unchanged |
-| Total estimated market value (₹) | 1,467,876,624.41 | 1,808,880,385.69 | changed — more arrivals now match a same-day price for the same crop |
+| Total estimated market value (₹) | 1,467,876,624.41 | 1,709,974,199.00 | changed — crop fix lets more arrivals find a same-day price (up); Rule A values each arrival once at the average price (down) - see section 10 |
 | Average modal price (₹/qtl) | 3,804.70 | 3,804.70 | unchanged |
 | Average MSP (₹/qtl) | 3,709.09 | 3,709.09 | unchanged |
 | Average MSP gap (₹/qtl) | 84.57 | 84.57 | unchanged |
@@ -281,11 +287,11 @@ Why they change:
 | Active crops | 12 | 7 | changed — local names merged into canonical crops |
 | Arrival growth rate (%) | -46.09 | -46.09 | unchanged |
 | Price volatility (₹, std dev) | 1,859.54 | 1,859.54 | unchanged |
-| market_value rows | 20,066 | 20,092 | changed — join on (mandi, crop, date) finds more matches |
-| market_value rows with a matched price | 1,512 | 1,904 | changed — join on (mandi, crop, date) finds more matches |
-| Price match rate (%) | 7.54 | 9.48 | changed — join on (mandi, crop, date) finds more matches |
+| market_value rows | 20,066 | 19,996 | changed — Rule A: exactly one row per arrival (no repeated arrivals) |
+| market_value rows with a matched price | 1,512 | 1,808 | changed — crop fix: more arrivals match a price; Rule A: each counted once |
+| Price match rate (%) | 7.54 | 9.04 | changed — share of market_value rows with a price: crop fix matches more arrivals; after Rule A it is per arrival (9.04% of arrivals, 9.08% of quantity - section 10) |
 
-**Pre-existing behaviour disclosed (not changed):** when one arrival matches several price records for the same mandi, crop and date, `market_value` keeps one row per match, so that arrival's quantity is valued more than once. This affects 70 extra rows before and 96 after (out of 19,996 arrivals). It comes from the original join logic and was left unchanged because it is outside the approved crop-name fix; it can be addressed separately if wanted.
+Repeated arrivals in `market_value`: 70 before → 0 after (Rule A). The estimated market value is labelled in the API and dashboard as an estimate from average recorded same-day prices (not transaction revenue) and is shown with its coverage (section 10).
 
 ### Mandi risk scores (Risk page)
 
@@ -307,3 +313,38 @@ The original pipeline removes duplicate records **before** crop names are normal
 **PASS**
 
 Note: the pipeline's printed TOTAL line also counts the small `msp_reference` lookup table, so it shows 1,141 removed before and 1,146 after. The difference (5) is only `msp_reference` shrinking from one row per crop *label* to one row per *canonical crop*. No data rows were removed.
+
+## 10. Market value: Rule A (average prices per mandi, crop and date before joining)
+
+Isolated comparison: **crop fix only** (original market-value code) vs **after** (crop fix + Rule A). Both use the same corrected crop labels, so every difference here is caused by Rule A alone. Evidence for the rule: `docs/reports/market_value_investigation.md`.
+
+Tables/views that differ: `market_value`, `vw_mandi_performance`.
+**PASS** — raw data, cleaned tables, prices, arrivals, weather, transport, risk inputs and all other views are identical.
+
+
+| Measure | Crop fix only (old join) | After Rule A | Why |
+|---|---|---|---|
+| Arrival rows | 19,996 | 19,996 | unchanged |
+| market_value rows | 20,092 | 19,996 | one row per arrival |
+| Rows that repeat an arrival | 96 | 0 | no arrival repeated |
+| Quantity inside market_value (qtl) | 4,989,594.01 | 4,965,316.70 | now equals total arrivals 4,965,316.70 |
+| Rows carrying a price | 1,904 | 1,808 | repeated arrivals removed |
+| Distinct arrivals with a same-day price | 1,808 | 1,808 | same arrivals - Rule A only stops counting them twice |
+| Total estimated market value (₹) | 1,808,880,385.69 | 1,709,974,199.00 | -5.47% - quantity valued once, at the average price |
+| Share of arrival quantity with a same-day price | 9.08% | 9.08% | data coverage limit, unchanged by Rule A |
+| Per-mandi view: sum of arrival totals (qtl) | 6,051,261.19 | 4,965,316.70 | old view join repeated arrivals; now equals total arrivals |
+
+**PASS**
+The old per-mandi view (`vw_mandi_performance`) joined arrivals back to `market_value` on (mandi, date, crop), so each arrival was repeated once per arrival sharing its day: its arrival totals summed to 6,051,261.19 qtl instead of 4,965,316.70 (+21.87%). It now joins on `arrival_id` and also reports each mandi's total estimated value and price coverage.
+
+Per-mandi estimated value changed for 44 of 57 mandis (only those with multi-price days); the five largest changes:
+
+| Mandi | Before (₹) | After (₹) | Change |
+|---|---|---|---|
+| Ludhiana Grain Market | 41,324,169.43 | 33,975,496.56 | -17.78% |
+| Durg Market | 47,886,413.71 | 41,509,279.23 | -13.32% |
+| Dindigul APMC | 43,054,424.20 | 37,444,168.38 | -13.03% |
+| Orai Market | 48,226,573.98 | 42,676,311.60 | -11.51% |
+| Khandwa Grain Market | 32,968,812.23 | 27,983,013.07 | -15.12% |
+
+**Coverage limitation:** only 9.08% of arrival quantity has a same-day price for its mandi and crop, so the estimated market value covers only that part of the arrivals. It is labelled in the API (`market_value_coverage_pct`, `market_value_basis`) and on the dashboard card as an estimate from average recorded prices, not transaction revenue and not the whole market.

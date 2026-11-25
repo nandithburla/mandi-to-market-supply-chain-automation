@@ -239,7 +239,7 @@ def section_reproducibility(rep: Report, committed, baseline):
 
 
 def section_row_counts(rep: Report, baseline, new):
-    rep.h(2, "3. Row counts: before vs after the crop-name correction")
+    rep.h(2, "3. Row counts: before vs after")
     ob, on = objects(baseline), objects(new)
     expected_change = {"market_value", "msp_reference", "vw_daily_arrivals", "vw_daily_prices",
                        "vw_msp_comparison"}
@@ -264,9 +264,10 @@ def section_row_counts(rep: Report, baseline, new):
     rep.p("- `msp_reference` has one row per crop label, so merging local names reduces it to the canonical crops.")
     rep.p("- `vw_daily_arrivals` and `vw_daily_prices` group by (date, mandi, crop): rows that were split "
           "across two labels for the same crop are now one group.")
-    rep.p("- `market_value` is a LEFT JOIN of arrivals to prices on (mandi, crop, date). With unified labels, "
-          "more arrivals find their same-day price, and where a key has several price records the join "
-          "produces one row per match (this duplication behaviour is unchanged from the original pipeline).")
+    rep.p("- `market_value`: the original pipeline joined every price record to every arrival with the same "
+          "(mandi, crop, date), repeating arrivals on days with several price reports (19,996 arrivals → 20,066 rows). "
+          "Rule A averages price records per (mandi, crop, date) first, so it now has exactly one row per arrival "
+          "(19,996). Section 10 isolates this change.")
 
 
 def section_cell_diffs(rep: Report, baseline, new):
@@ -442,11 +443,13 @@ def section_kpis(rep: Report, baseline, new):
     ka, (pfa, afa, wda) = _kpis(baseline)
     kb, (pfb, afb, wdb) = _kpis(new)
     reasons = {
-        "Total estimated market value (₹)": "more arrivals now match a same-day price for the same crop",
+        "Total estimated market value (₹)": "crop fix lets more arrivals find a same-day price (up); Rule A values "
+                                            "each arrival once at the average price (down) - see section 10",
         "Active crops": "local names merged into canonical crops",
-        "market_value rows": "join on (mandi, crop, date) finds more matches",
-        "market_value rows with a matched price": "join on (mandi, crop, date) finds more matches",
-        "Price match rate (%)": "join on (mandi, crop, date) finds more matches",
+        "market_value rows": "Rule A: exactly one row per arrival (no repeated arrivals)",
+        "market_value rows with a matched price": "crop fix: more arrivals match a price; Rule A: each counted once",
+        "Price match rate (%)": "share of market_value rows with a price: crop fix matches more arrivals; after "
+                                "Rule A it is per arrival (9.04% of arrivals, 9.08% of quantity - section 10)",
     }
     rows = []
     for k in ka:
@@ -457,11 +460,9 @@ def section_kpis(rep: Report, baseline, new):
     rep.table(["KPI", "Before", "After", "Result"], rows)
     extra_a = ka["market_value rows"] - len(afa)
     extra_b = kb["market_value rows"] - len(afb)
-    rep.p(f"**Pre-existing behaviour disclosed (not changed):** when one arrival matches several price records "
-          f"for the same mandi, crop and date, `market_value` keeps one row per match, so that arrival's quantity "
-          f"is valued more than once. This affects {extra_a:,} extra rows before and {extra_b:,} after (out of "
-          f"{len(afb):,} arrivals). It comes from the original join logic and was left unchanged because it is "
-          "outside the approved crop-name fix; it can be addressed separately if wanted.")
+    rep.p(f"Repeated arrivals in `market_value`: {extra_a:,} before → {extra_b:,} after (Rule A). "
+          "The estimated market value is labelled in the API and dashboard as an estimate from average recorded "
+          "same-day prices (not transaction revenue) and is shown with its coverage (section 10).")
 
     rep.h(3, "Mandi risk scores (Risk page)")
     ra = kpis.compute_mandi_risk_scores(pfa, afa, wda).set_index("mandi_id")
@@ -513,12 +514,110 @@ def section_cleaning(rep: Report, base_report: dict, new_report: dict):
           f"shrinking from one row per crop *label* to one row per *canonical crop*. No data rows were removed.")
 
 
+def section_rule_a(rep: Report, cropfix, new):
+    rep.h(2, "10. Market value: Rule A (average prices per mandi, crop and date before joining)")
+    rep.p("Isolated comparison: **crop fix only** (original market-value code) vs **after** (crop fix + Rule A). "
+          "Both use the same corrected crop labels, so every difference here is caused by Rule A alone. "
+          "Evidence for the rule: `docs/reports/market_value_investigation.md`.")
+    rep.p()
+    # 1. nothing outside market_value (and the per-mandi view built on it) may change
+    oc, on = objects(cropfix), objects(new)
+    affected = {"market_value", "vw_mandi_performance"}
+    others_ok, changed = True, []
+    for name in sorted(set(oc) & set(on)):
+        if fingerprint(cropfix, name) != fingerprint(new, name):
+            changed.append(name)
+            if name not in affected:
+                others_ok = False
+    rep.p("Tables/views that differ: " + ", ".join(f"`{c}`" for c in changed) + ".")
+    status = rep.check("MUST MATCH", "Rule A changes only market_value and the per-mandi view", others_ok,
+                       f"unexpected tables changed: {changed}")
+    rep.p(f"**{status}** — raw data, cleaned tables, prices, arrivals, weather, transport, risk inputs and all other views are identical.")
+    rep.p()
+
+    # 2. one row per arrival, each valued once at the average daily price
+    def mv_stats(conn):
+        n_arr = count(conn, "arrivals_features")
+        n_mv, n_ids, matched_rows, value = conn.execute(
+            "SELECT COUNT(*), COUNT(DISTINCT arrival_id), COUNT(modal_price), SUM(estimated_market_value) "
+            "FROM market_value").fetchone()
+        q_total = conn.execute("SELECT SUM(quantity_quintal) FROM market_value").fetchone()[0]
+        q_arr = conn.execute("SELECT SUM(quantity_quintal) FROM arrivals_features").fetchone()[0]
+        # coverage on DISTINCT arrivals (the old table repeated some, which would inflate the share)
+        matched, q_priced = conn.execute(
+            "SELECT COUNT(*), SUM(quantity_quintal) FROM arrivals_features WHERE arrival_id IN "
+            "(SELECT arrival_id FROM market_value WHERE modal_price IS NOT NULL)").fetchone()
+        view_q, view_v = conn.execute("SELECT SUM(total_arrivals_quintal), "
+                                      + ("SUM(total_estimated_market_value)" if "total_estimated_market_value" in
+                                         [r[1] for r in conn.execute("PRAGMA table_info(vw_mandi_performance)")]
+                                         else "NULL") + " FROM vw_mandi_performance").fetchone()
+        return {"arrivals": n_arr, "rows": n_mv, "distinct_arrivals": n_ids, "repeated_rows": n_mv - n_ids,
+                "matched_rows": matched_rows, "matched_arrivals": matched, "value": value, "qty_in_market_value": q_total, "qty_arrivals": q_arr,
+                "coverage_pct": q_priced / q_arr * 100 if q_arr else None,
+                "view_arrivals_qtl": view_q, "view_value": view_v}
+
+    a, b = mv_stats(cropfix), mv_stats(new)
+    rep.p()
+    rep.table(["Measure", "Crop fix only (old join)", "After Rule A", "Why"], [
+        ["Arrival rows", fmt(a["arrivals"]), fmt(b["arrivals"]), "unchanged"],
+        ["market_value rows", fmt(a["rows"]), fmt(b["rows"]), "one row per arrival"],
+        ["Rows that repeat an arrival", fmt(a["repeated_rows"]), fmt(b["repeated_rows"]), "no arrival repeated"],
+        ["Quantity inside market_value (qtl)", fmt(a["qty_in_market_value"]), fmt(b["qty_in_market_value"]),
+         "now equals total arrivals " + fmt(b["qty_arrivals"])],
+        ["Rows carrying a price", fmt(a["matched_rows"]), fmt(b["matched_rows"]), "repeated arrivals removed"],
+        ["Distinct arrivals with a same-day price", fmt(a["matched_arrivals"]), fmt(b["matched_arrivals"]),
+         "same arrivals - Rule A only stops counting them twice"],
+        ["Total estimated market value (₹)", fmt(a["value"]), fmt(b["value"]),
+         f"{(b['value'] / a['value'] - 1) * 100:+.2f}% - quantity valued once, at the average price"],
+        ["Share of arrival quantity with a same-day price", fmt(a["coverage_pct"]) + "%", fmt(b["coverage_pct"]) + "%",
+         "data coverage limit, unchanged by Rule A"],
+        ["Per-mandi view: sum of arrival totals (qtl)", fmt(a["view_arrivals_qtl"]), fmt(b["view_arrivals_qtl"]),
+         "old view join repeated arrivals; now equals total arrivals"],
+    ])
+    ok = (b["rows"] == b["distinct_arrivals"] == b["arrivals"]
+          and a["matched_arrivals"] == b["matched_arrivals"]
+          and close(a["coverage_pct"], b["coverage_pct"])
+          and close(b["qty_in_market_value"], b["qty_arrivals"])
+          and close(b["view_arrivals_qtl"], b["qty_arrivals"])
+          and close(b["view_value"], b["value"]))
+    status = rep.check("MUST MATCH", "Each arrival appears and is valued exactly once (table and per-mandi view)", ok,
+                       "market_value or per-mandi view still repeats arrivals")
+    rep.p(f"**{status}**")
+    infl = (a["view_arrivals_qtl"] / a["qty_arrivals"] - 1) * 100
+    rep.p(f"The old per-mandi view (`vw_mandi_performance`) joined arrivals back to `market_value` on "
+          f"(mandi, date, crop), so each arrival was repeated once per arrival sharing its day: its arrival "
+          f"totals summed to {fmt(a['view_arrivals_qtl'])} qtl instead of {fmt(a['qty_arrivals'])} "
+          f"(+{infl:.2f}%). It now joins on `arrival_id` and also reports each mandi's total estimated value and "
+          "price coverage.")
+
+    # 3. per-mandi value changes
+    pa = pd.read_sql_query("SELECT mandi_id, SUM(estimated_market_value) v FROM market_value GROUP BY mandi_id", cropfix)
+    pb = pd.read_sql_query("SELECT mandi_id, mandi_name, SUM(estimated_market_value) v FROM market_value "
+                           "GROUP BY mandi_id, mandi_name", new)
+    m = pb.merge(pa, on="mandi_id", suffixes=("_new", "_old"))
+    m["delta"] = m["v_new"] - m["v_old"]
+    changed_mandis = m[m["delta"].abs() > 0.005]
+    rep.p()
+    rep.p(f"Per-mandi estimated value changed for {len(changed_mandis)} of {len(m)} mandis (only those with "
+          "multi-price days); the five largest changes:")
+    rep.p()
+    top = changed_mandis.reindex(changed_mandis["delta"].abs().sort_values(ascending=False).index).head(5)
+    rep.table(["Mandi", "Before (₹)", "After (₹)", "Change"],
+              [[r["mandi_name"], fmt(r["v_old"]), fmt(r["v_new"]), f"{(r['v_new'] / r['v_old'] - 1) * 100:+.2f}%"]
+               for _, r in top.iterrows()])
+    rep.p(f"**Coverage limitation:** only {fmt(b['coverage_pct'])}% of arrival quantity has a same-day price for its "
+          "mandi and crop, so the estimated market value covers only that part of the arrivals. It is labelled in "
+          "the API (`market_value_coverage_pct`, `market_value_basis`) and on the dashboard card as an estimate from "
+          "average recorded prices, not transaction revenue and not the whole market.")
+
+
 # ---------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--committed", required=True, type=Path)
     ap.add_argument("--baseline", required=True, type=Path)
     ap.add_argument("--new", required=True, type=Path)
+    ap.add_argument("--cropfix", type=Path, help="crop fix only (original market-value code); enables section 10")
     ap.add_argument("--baseline-report", required=True, type=Path)
     ap.add_argument("--new-report", required=True, type=Path)
     ap.add_argument("--reference-raw-dir", type=Path)
@@ -540,24 +639,32 @@ def main():
     section_crop_level(body, baseline, new)
     section_kpis(body, baseline, new)
     section_cleaning(body, base_report, new_report)
+    if args.cropfix:
+        section_rule_a(body, connect(args.cropfix), new)
 
     rep.p("# Database Rebuild Validation Report")
     rep.p()
     rep.p(f"Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} by "
           "`app/backend/scripts/compare_databases.py`")
     rep.p()
-    rep.p("**Change validated:** crop-name normalisation now merges Kanak→Wheat, Makki→Maize, Narma→Cotton, "
-          "Dhaan→Rice, चावल→Rice, and moves Ganne from Wheat to Sugarcane. Nothing else in the pipeline changed.")
+    rep.p("**Changes validated:**")
+    rep.p("1. Crop-name normalisation merges Kanak→Wheat, Makki→Maize, Narma→Cotton, Dhaan→Rice, चावल→Rice, and "
+          "moves Ganne from Wheat to Sugarcane (sections 3–9).")
+    rep.p("2. Market value (Rule A): price records are averaged per (mandi, crop, date) before joining to arrivals, "
+          "so each arrival is valued exactly once; the per-mandi view joins on `arrival_id` (section 10).")
+    rep.p("3. Risk bands are continuous (Low 0–30, Medium >30–60, High >60–80, Critical >80–100); risk "
+          "*scores* are unchanged (section 8).")
     rep.p()
-    rep.p("- **before** = rebuilt from `data/raw` with the original rules (proven identical to the original "
+    rep.p("- **before** = rebuilt from `data/raw` with the original code and rules (proven identical to the original "
           "repository's database in section 2)")
-    rep.p("- **after** = rebuilt from `data/raw` with the corrected rules (the database now shipped in this repository)")
+    rep.p("- **crop fix only** = original code with the corrected crop rules (used to isolate Rule A in section 10)")
+    rep.p("- **after** = current code: both changes (the database now shipped in this repository)")
     rep.h(2, "Summary")
     must = [s for s in body.summary if s[0] == "MUST MATCH"]
     rep.table(["Check", "Result"], [[n, f"**{s}**"] for _, n, s in must])
     overall = "ALL MUST-MATCH CHECKS PASSED" if not body.failures else f"{len(body.failures)} CHECK(S) FAILED"
-    rep.p(f"**Overall: {overall}.** Crop-level statistics, market-value matching and the crop count change "
-          "for documented reasons (sections 3, 7, 8).")
+    rep.p(f"**Overall: {overall}.** Crop-level statistics, the crop count and the estimated market value change "
+          "for documented reasons (sections 3, 7, 8, 10).")
     rep.lines += body.lines
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text("\n".join(rep.lines) + "\n", encoding="utf-8")

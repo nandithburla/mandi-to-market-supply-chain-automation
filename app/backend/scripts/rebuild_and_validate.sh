@@ -17,12 +17,18 @@ export PYTHONDONTWRITEBYTECODE=1
 
 rm -rf "$WORK" && mkdir -p "$WORK"
 
-build() {  # $1 = name, $2 = config.py to use
+ORIGINAL_CODE=8eb20db   # pipeline code identical to the original repository (before any fixes)
+
+build() {  # $1 = name, $2 = "original" or "current" pipeline code, $3 = config.py to use
   local dir="$WORK/$1"
   mkdir -p "$dir/data/processed"
-  cp -r "$BACKEND/src" "$BACKEND/sql" "$dir/"
+  if [ "$2" = original ]; then
+    git -C "$REPO" archive "$ORIGINAL_CODE" app/backend/src app/backend/sql | tar -x -C "$dir" --strip-components=2
+  else
+    cp -r "$BACKEND/src" "$BACKEND/sql" "$dir/"
+  fi
   cp -r "$BACKEND/data/raw" "$dir/data/"
-  cp "$2" "$dir/src/config.py"
+  cp "$3" "$dir/src/config.py"
   # start from the original database file so legacy tables not produced by the pipeline (msp) are kept
   cp "$ORIG/data/processed/mandi_market.db" "$dir/data/processed/"
   chmod -R u+w "$dir"
@@ -30,9 +36,10 @@ build() {  # $1 = name, $2 = config.py to use
   echo "built $1: $(grep -c "" "$WORK/$1.log") log lines"
 }
 
-git -C "$REPO" show "8eb20db:app/backend/src/config.py" > "$WORK/config_original.py"
-build baseline "$WORK/config_original.py"
-build new "$BACKEND/src/config.py"
+git -C "$REPO" show "$ORIGINAL_CODE:app/backend/src/config.py" > "$WORK/config_original.py"
+build baseline original "$WORK/config_original.py"   # original code + original crop rules
+build cropfix  original "$BACKEND/src/config.py"     # original code + corrected crop rules
+build new      current  "$BACKEND/src/config.py"     # current code: crop fix + Rule A market value
 
 cd "$BACKEND"
 set +e
@@ -40,6 +47,7 @@ set +e
   --committed "$ORIG/data/processed/mandi_market.db" \
   --baseline "$WORK/baseline/data/processed/mandi_market.db" \
   --new "$WORK/new/data/processed/mandi_market.db" \
+  --cropfix "$WORK/cropfix/data/processed/mandi_market.db" \
   --baseline-report "$WORK/baseline/data/processed/data_quality_report.json" \
   --new-report "$WORK/new/data/processed/data_quality_report.json" \
   --reference-raw-dir "$ORIG/data/raw" \
