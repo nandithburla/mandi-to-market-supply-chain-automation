@@ -1,6 +1,6 @@
 # Database Rebuild Validation Report
 
-Generated: 2026-11-25 19:36 UTC by `app/backend/scripts/compare_databases.py`
+Generated: 2026-11-25 20:38 UTC by `app/backend/scripts/compare_databases.py`
 
 **Change validated:** crop-name normalisation now merges Kanak→Wheat, Makki→Maize, Narma→Cotton, Dhaan→Rice, चावल→Rice, and moves Ganne from Wheat to Sugarcane. Nothing else in the pipeline changed.
 
