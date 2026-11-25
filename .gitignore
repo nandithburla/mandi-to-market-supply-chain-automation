@@ -38,6 +38,7 @@ infra/ansible/inventory/hosts.ini
 
 # ---------- Generated reports / scratch ----------
 app/backend/data/processed/data_quality_report.json
+app/backend/data/processed/*.csv
 app/backend/data/processed/*.bak
 *.log
 

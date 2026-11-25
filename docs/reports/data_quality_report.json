@@ -1,0 +1,382 @@
+{
+  "_notice": "All figures below are computed live from the synthetic datasets - none are hard-coded.",
+  "row_counts": {
+    "per_dataset": {
+      "mandi_master": {
+        "raw": 60,
+        "cleaned": 57,
+        "rows_removed": 3
+      },
+      "arrivals": {
+        "raw": 25750,
+        "cleaned": 25000,
+        "rows_removed": 750
+      },
+      "prices": {
+        "raw": 12000,
+        "cleaned": 12000,
+        "rows_removed": 0
+      },
+      "weather": {
+        "raw": 15000,
+        "cleaned": 15000,
+        "rows_removed": 0
+      },
+      "transport": {
+        "raw": 10400,
+        "cleaned": 10000,
+        "rows_removed": 400
+      }
+    },
+    "total_raw_rows": 63210,
+    "total_cleaned_rows": 62064,
+    "total_rows_removed": 1146
+  },
+  "raw_profiling": {
+    "mandi_master": {
+      "dataset": "mandi_master",
+      "raw_row_count": 60,
+      "columns": [
+        "mandi_id",
+        "mandi_name",
+        "district",
+        "state",
+        "mandi_type",
+        "total_area_acres"
+      ],
+      "missingness": {
+        "mandi_type": {
+          "missing_count": 11,
+          "missing_pct": 18.33
+        },
+        "total_area_acres": {
+          "missing_count": 6,
+          "missing_pct": 10.0
+        },
+        "state": {
+          "missing_count": 4,
+          "missing_pct": 6.67
+        },
+        "district": {
+          "missing_count": 4,
+          "missing_pct": 6.67
+        },
+        "mandi_name": {
+          "missing_count": 0,
+          "missing_pct": 0.0
+        },
+        "mandi_id": {
+          "missing_count": 0,
+          "missing_pct": 0.0
+        }
+      },
+      "duplicates": {
+        "exact_duplicates": 3,
+        "business_key_duplicates": null
+      }
+    },
+    "arrivals": {
+      "dataset": "arrivals",
+      "raw_row_count": 25750,
+      "columns": [
+        "arrival_id",
+        "date",
+        "mandi_id",
+        "crop_name",
+        "variety",
+        "arrival_quantity",
+        "unit",
+        "farmer_count"
+      ],
+      "missingness": {
+        "unit": {
+          "missing_count": 5143,
+          "missing_pct": 19.97
+        },
+        "farmer_count": {
+          "missing_count": 3899,
+          "missing_pct": 15.14
+        },
+        "variety": {
+          "missing_count": 3735,
+          "missing_pct": 14.5
+        },
+        "arrival_id": {
+          "missing_count": 484,
+          "missing_pct": 1.88
+        },
+        "crop_name": {
+          "missing_count": 0,
+          "missing_pct": 0.0
+        },
+        "mandi_id": {
+          "missing_count": 0,
+          "missing_pct": 0.0
+        },
+        "date": {
+          "missing_count": 0,
+          "missing_pct": 0.0
+        },
+        "arrival_quantity": {
+          "missing_count": 0,
+          "missing_pct": 0.0
+        }
+      },
+      "duplicates": {
+        "exact_duplicates": 750,
+        "business_key_duplicates": null
+      }
+    },
+    "prices": {
+      "dataset": "prices",
+      "raw_row_count": 12000,
+      "columns": [
+        "record_id",
+        "date",
+        "mandi_id",
+        "district",
+        "crop_name",
+        "min_price",
+        "max_price",
+        "modal_price",
+        "msp"
+      ],
+      "missingness": {
+        "msp": {
+          "missing_count": 2377,
+          "missing_pct": 19.81
+        },
+        "district": {
+          "missing_count": 1546,
+          "missing_pct": 12.88
+        },
+        "mandi_id": {
+          "missing_count": 1235,
+          "missing_pct": 10.29
+        },
+        "modal_price": {
+          "missing_count": 610,
+          "missing_pct": 5.08
+        },
+        "max_price": {
+          "missing_count": 598,
+          "missing_pct": 4.98
+        },
+        "min_price": {
+          "missing_count": 598,
+          "missing_pct": 4.98
+        },
+        "record_id": {
+          "missing_count": 0,
+          "missing_pct": 0.0
+        },
+        "crop_name": {
+          "missing_count": 0,
+          "missing_pct": 0.0
+        },
+        "date": {
+          "missing_count": 0,
+          "missing_pct": 0.0
+        }
+      },
+      "duplicates": {
+        "exact_duplicates": 0,
+        "business_key_duplicates": null
+      }
+    },
+    "weather": {
+      "dataset": "weather",
+      "raw_row_count": 15000,
+      "columns": [
+        "sensor_id",
+        "timestamp",
+        "temperature",
+        "temp_unit",
+        "rainfall",
+        "rain_unit",
+        "humidity_percent"
+      ],
+      "missingness": {
+        "temp_unit": {
+          "missing_count": 2263,
+          "missing_pct": 15.09
+        },
+        "timestamp": {
+          "missing_count": 1555,
+          "missing_pct": 10.37
+        },
+        "humidity_percent": {
+          "missing_count": 1500,
+          "missing_pct": 10.0
+        },
+        "rainfall": {
+          "missing_count": 791,
+          "missing_pct": 5.27
+        },
+        "rain_unit": {
+          "missing_count": 791,
+          "missing_pct": 5.27
+        },
+        "sensor_id": {
+          "missing_count": 715,
+          "missing_pct": 4.77
+        },
+        "temperature": {
+          "missing_count": 0,
+          "missing_pct": 0.0
+        }
+      },
+      "duplicates": {
+        "exact_duplicates": 0,
+        "business_key_duplicates": null
+      }
+    },
+    "transport": {
+      "dataset": "transport",
+      "raw_row_count": 10400,
+      "columns": [
+        "trip_id",
+        "mandi_id",
+        "destination_warehouse",
+        "departure_time",
+        "arrival_time",
+        "transit_hours",
+        "distance",
+        "distance_unit",
+        "vehicle_no",
+        "driver_id"
+      ],
+      "missingness": {
+        "vehicle_no": {
+          "missing_count": 1622,
+          "missing_pct": 15.6
+        },
+        "driver_id": {
+          "missing_count": 1551,
+          "missing_pct": 14.91
+        },
+        "arrival_time": {
+          "missing_count": 1053,
+          "missing_pct": 10.12
+        },
+        "distance_unit": {
+          "missing_count": 1032,
+          "missing_pct": 9.92
+        },
+        "transit_hours": {
+          "missing_count": 518,
+          "missing_pct": 4.98
+        },
+        "trip_id": {
+          "missing_count": 0,
+          "missing_pct": 0.0
+        },
+        "mandi_id": {
+          "missing_count": 0,
+          "missing_pct": 0.0
+        },
+        "departure_time": {
+          "missing_count": 0,
+          "missing_pct": 0.0
+        },
+        "destination_warehouse": {
+          "missing_count": 0,
+          "missing_pct": 0.0
+        },
+        "distance": {
+          "missing_count": 0,
+          "missing_pct": 0.0
+        }
+      },
+      "duplicates": {
+        "exact_duplicates": 400,
+        "business_key_duplicates": null
+      }
+    }
+  },
+  "validation_results": [
+    {
+      "child_dataset": "arrivals",
+      "parent_dataset": "mandi_master",
+      "total_child_rows": 25000,
+      "matched_rows": 25000,
+      "unmatched_rows": 0,
+      "match_rate_pct": 100.0
+    },
+    {
+      "child_dataset": "transport",
+      "parent_dataset": "mandi_master",
+      "total_child_rows": 10000,
+      "matched_rows": 10000,
+      "unmatched_rows": 0,
+      "match_rate_pct": 100.0
+    },
+    {
+      "dataset": "arrivals",
+      "column": "arrival_date",
+      "invalid_dates_remaining": 0,
+      "total_rows": 25000
+    },
+    {
+      "dataset": "prices",
+      "column": "price_date",
+      "invalid_dates_remaining": 0,
+      "total_rows": 12000
+    },
+    {
+      "dataset": "arrivals",
+      "column": "arrival_quantity",
+      "remaining_negative_count": 0
+    },
+    {
+      "dataset": "weather",
+      "column": "rainfall_mm",
+      "remaining_negative_count": 0
+    },
+    {
+      "dataset": "transport",
+      "column": "transit_hours_clean",
+      "remaining_negative_count": 0
+    },
+    {
+      "dataset": "weather",
+      "column": "temperature_c",
+      "out_of_range_count": 1539,
+      "total_rows": 15000
+    },
+    {
+      "dataset": "weather",
+      "column": "humidity_percent",
+      "out_of_range_count": 0,
+      "total_rows": 15000
+    }
+  ],
+  "crop_normalization": {
+    "unique_raw_crop_values": 36,
+    "unique_canonical_crops": 7
+  },
+  "unit_conversion": {
+    "distinct_raw_quantity_units": [
+      "KG",
+      "KGS",
+      "Kgs",
+      "Kilo",
+      "MT",
+      "Q",
+      "Qtl",
+      "Quintals",
+      "T",
+      "Tonnes",
+      "kg",
+      "qtl",
+      "quintal",
+      "tonnes"
+    ],
+    "canonical_unit": "Quintal"
+  },
+  "timezone_normalization": {
+    "presentation_timezone": "Asia/Kolkata",
+    "weather_rows_localized": 13445,
+    "weather_rows_total": 15000
+  }
+}

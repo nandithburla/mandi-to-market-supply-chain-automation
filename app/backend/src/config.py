@@ -42,28 +42,30 @@ MILES_TO_KM = 1.60934
 # ---------------------------------------------------------------------------
 # Crop name normalization (English / Hindi / spelling variants -> canonical)
 # ---------------------------------------------------------------------------
+#
+# Changes from the original project (see docs/reports/database_validation.md):
+#   * Added local names that were previously left un-merged:
+#       kanak -> Wheat (Punjabi), makki -> Maize (Punjabi), narma -> Cotton (Punjabi, American cotton),
+#       dhaan -> Rice (paddy), चावल -> Rice (Hindi "chawal").
+#   * "ganne" moved from Wheat to Sugarcane: "ganna/ganne" means sugarcane, and every "Ganne"
+#     price row in the raw data carries Sugarcane's MSP (Rs 3,500/qtl), not Wheat's (Rs 2,275/qtl).
 CROP_CANONICAL_MAP = {
     # Wheat
-    "wheat": "Wheat", "gehun": "Wheat", "ganne": "Wheat",  # 'ganne' typo seen in source -> mapped w/ care
+    "wheat": "Wheat", "gehun": "Wheat", "kanak": "Wheat",
     "गेहूँ": "Wheat", "गेहूं": "Wheat",
     # Rice
-    "rice": "Rice", "paddy": "Rice", "chawal": "Rice", "धान": "Rice",
+    "rice": "Rice", "paddy": "Rice", "chawal": "Rice", "dhaan": "Rice",
+    "धान": "Rice", "चावल": "Rice",
     # Maize
-    "maize": "Maize", "corn": "Maize", "makka": "Maize", "मक्का": "Maize",
+    "maize": "Maize", "corn": "Maize", "makka": "Maize", "makki": "Maize", "मक्का": "Maize",
     # Mustard
     "mustard": "Mustard", "sarson": "Mustard", "sarso": "Mustard", "सरसों": "Mustard",
     # Cotton
-    "cotton": "Cotton", "kapas": "Cotton",
+    "cotton": "Cotton", "kapas": "Cotton", "narma": "Cotton", "कपास": "Cotton",
     # Sugarcane
-    "sugarcane": "Sugarcane", "ganna": "Sugarcane",
-    # Basmati
-    "basmati": "Basmati",
-    
-    "कपास": "Cotton",
-
-    "गन्ना": "Sugarcane",
-
-    "बासमती": "Basmati",
+    "sugarcane": "Sugarcane", "ganna": "Sugarcane", "ganne": "Sugarcane", "गन्ना": "Sugarcane",
+    # Basmati (kept as its own crop/variety, unchanged from the original project)
+    "basmati": "Basmati", "बासमती": "Basmati",
 }
 
 # ---------------------------------------------------------------------------
