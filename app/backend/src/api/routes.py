@@ -4,20 +4,22 @@ FastAPI Routes for Mandi-to-Market Supply Chain Optimizer.
 
 from typing import Optional, List
 from fastapi import APIRouter, Query, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from src.api.service import market_service
 import sqlite3
 from src import config
+from agent.llm_client import get_client
 
 router = APIRouter()
 
 class AgentQueryRequest(BaseModel):
-    query: str
+    query: str = Field(..., max_length=500)
 
 @router.get("/health")
 def health_check():
     try:
-        conn = sqlite3.connect(config.SQLITE_DB_PATH)
+        # read-only: a missing database must be reported as an error, never silently created empty
+        conn = sqlite3.connect(f"file:{config.SQLITE_DB_PATH}?mode=ro", uri=True)
         mandi_count = conn.execute("SELECT COUNT(*) FROM mandis").fetchone()[0]
         arrivals_count = conn.execute("SELECT COUNT(*) FROM arrivals_clean").fetchone()[0]
         prices_count = conn.execute("SELECT COUNT(*) FROM prices_clean").fetchone()[0]
@@ -29,9 +31,12 @@ def health_check():
         db_status = f"error: {str(e)}"
         mandi_count = arrivals_count = prices_count = weather_count = transport_count = 0
 
+    llm = get_client()
     return {
         "status": "online",
         "service": "Mandi-to-Market Supply Chain Optimizer API",
+        # never includes the key itself - only whether one is configured
+        "ai": {"llm_configured": llm.configured, "model": llm.model if llm.configured else None},
         "database": {
             "status": db_status,
             "path": str(config.SQLITE_DB_PATH),
