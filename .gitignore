@@ -1,0 +1,48 @@
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# ---------- Node / frontend ----------
+node_modules/
+app/frontend/dist/
+
+# ---------- Secrets & local config (never commit) ----------
+.env
+*.env
+.vault_pass
+.vault_pass*
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+infra/ansible/group_vars/all/vault.yml.decrypted
+
+# ---------- Terraform ----------
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+crash.*.log
+tfplan
+*.tfplan
+
+# ---------- Ansible ----------
+infra/ansible/inventory/hosts.ini
+*.retry
+
+# ---------- Generated reports / scratch ----------
+app/backend/data/processed/data_quality_report.json
+app/backend/data/processed/*.bak
+*.log
+
+# ---------- OS / editor ----------
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

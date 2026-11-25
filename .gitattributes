@@ -1,0 +1,9 @@
+# Normalise text files to LF so shell scripts, YAML and Python behave the same on Linux servers.
+* text=auto eol=lf
+
+# Binary data files: never touch line endings or diff them as text.
+*.db    binary
+*.xlsx  binary
+*.png   binary
+*.jpg   binary
+*.ico   binary
