@@ -1,13 +1,21 @@
 # Project Status: Mandi to Market Supply Chain Automation
 
-**Status date:** 2026-11-26 · **Commit:** `c18a86a` (+ this report) · **Branch:** `main` (local only, not pushed)
-**Phase:** 6A and 6B complete (local implementation). Next: AWS account recovery, then Phase 7.
+**Status date:** 2026-11-26 (architecture section updated 2026-11-27) · **Commit:** `c18a86a` (+ this report)
+· **Branch:** `main` (local only, not pushed)
+**Phase:** Phase 0 (repository setup and application hardening; previously numbered "6A and 6B") complete.
+Next: Phase 1 (local environment); Phase 2 is blocked until the AWS account issue is resolved with AWS Support.
+
+> **Architecture update 2026-11-27:** deployment target changed from two EC2 servers (app + Nagios) to
+> **Amazon EKS** (Docker images in ECR, Kubernetes, NGINX Ingress, Helm, Prometheus/Grafana, GitHub Actions CI/CD)
+> plus a separate Nagios EC2 configured by Ansible. Jenkins is not used. See `docs/ARCHITECTURE.md`,
+> `docs/DEVELOPMENT_PLAN.md`, `docs/DECISIONS.md`. All results below remain valid.
 
 ## 1. Summary
 
 The Mandi-to-Market application (React + FastAPI + SQLite + AI assistant) has been moved into this new
-private repository, cleaned up, corrected and verified locally. It is ready to be deployed with Terraform,
-Ansible and Nagios once a working AWS account is available.
+private repository, cleaned up, corrected and verified locally. It is ready to be containerised and deployed to
+Amazon EKS (with Terraform, Kubernetes, GitHub Actions, Ansible-configured Nagios and Prometheus/Grafana) once a
+working AWS account is available.
 
 | Area | Result |
 |---|---|
@@ -32,8 +40,8 @@ Ansible and Nagios once a working AWS account is available.
 | 5 | Risk bands made continuous (Low 0–30, Medium >30–60, High >60–80, Critical >80–100); scores unchanged | `test_risk_bands.py`; all 57 mandis classified |
 | 6 | Market value Rule A: prices averaged per (mandi, crop, date) before joining; per-mandi view joins on `arrival_id` | `market_value_investigation.md`, `database_validation.md` §10 |
 | 7 | Market value labelled as an estimate with its coverage (API + dashboard) | `/api/overview` → `market_value_coverage_pct`, `market_value_basis` |
-| 8 | React built locally (not on the server) | 484 MB peak RAM avoided on EC2 |
-| 9 | Production deployment rehearsed with the real systemd unit | `deployment_rehearsal.md` |
+| 8 | React built locally (not on the server) | 484 MB peak build RAM kept off the runtime (in EKS it moves to the Docker build stage) |
+| 9 | Production runtime rehearsed with a systemd unit (non-root, read-only DB) | `deployment_rehearsal.md` (superseded as a deployment template by the EKS design; results still valid) |
 
 ## 3. Key figures
 
@@ -86,21 +94,28 @@ Ansible and Nagios once a working AWS account is available.
 | Price records' district rarely matches the mandi's district (4.9 %) | synthetic-data quirk; district not used for matching |
 | 1,061 price records have no mandi ID | used in crop-level figures, excluded from mandi rankings |
 | Dashboard weather page still shows the summed-sensor rainfall | assistant uses per-reading rainfall; dashboard page unchanged |
-| AI path tested with simulated OpenRouter replies only | real test after the new key is stored with Ansible Vault (Phase 12) |
+| AI path tested with simulated OpenRouter replies only | real test after the new key is stored as a Kubernetes Secret (Phase 8, decision D5) |
 | `httpx` deprecation warning in tests | harmless; `httpx2` deliberately not adopted |
-| Rehearsal ran in WSL, not on a freshly booted machine | first clean-machine proof is Phase 11 on EC2 |
+| Rehearsal ran in WSL, not in a container on a cluster | first proof in a clean environment: Docker image (Phase 6a) and EKS (Phase 8) |
+| System page text and two code comments still describe the EC2/systemd design | to update in Phase 8 (decision D18) |
 
 ## 7. Evidence files
 
 - `docs/reports/database_validation.md`: rebuild validation (11/11), every expected difference explained
 - `docs/reports/market_value_investigation.md`: evidence for Rule A (state before the fix)
-- `docs/reports/deployment_rehearsal.md`: systemd rehearsal and the unit file used as the Ansible template
+- `docs/reports/deployment_rehearsal.md`: systemd runtime rehearsal (evidence; no longer a deployment template)
+- `docs/ARCHITECTURE.md`, `docs/DEVELOPMENT_PLAN.md`, `docs/DECISIONS.md`, `docs/SETUP_LOCAL.md`: current plan
 - `docs/reports/data_quality_report.json`: pipeline data-quality report
 - Reproduce: `app/backend/scripts/rebuild_and_validate.sh`, `scripts/eval_assistant.py`, `pytest`
 
 ## 8. Next steps
 
+Updated 2026-11-27 for the EKS architecture (full plan: `docs/DEVELOPMENT_PLAN.md`).
+
 1. **AWS account:** resolve the earlier suspension with AWS Support before opening or using any new account.
-2. Phase 7: secure AWS CLI access (no secrets in chat), verify region pricing and free-tier eligibility.
-3. Phases 8–13: Terraform → approval of paid resources → apply → Ansible (app + Nagios) → tests and Nagios demo.
-4. Phase 14: README and viva guide; push to the private repository only with explicit approval.
+2. Phase 1: install Docker Engine, kubectl and Helm in WSL (decisions D12, D19).
+3. Phase 6a (no AWS needed): build and test the frontend and backend Docker images locally.
+4. Phase 2: secure AWS CLI access (no secrets in chat), regional pricing review incl. EKS ($0.10/h control plane).
+5. Phases 3–5: Terraform (VPC, EKS, node group, ECR, IAM/OIDC, Nagios EC2) → ⛔ plan approval → apply.
+6. Phases 6b–11: push images to ECR, deploy to EKS behind NGINX Ingress, Ansible + Nagios, Prometheus + Grafana.
+7. Phases 12–15: GitHub Actions CI/CD (each push approved), end-to-end tests and demos, docs/viva, final review.

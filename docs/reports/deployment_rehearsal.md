@@ -1,5 +1,13 @@
 # Production Deployment Rehearsal (local, before AWS)
 
+> **Status 2026-11-27: superseded as a deployment design.** The production target is now Amazon EKS
+> (`docs/ARCHITECTURE.md`): the backend will run as a container, not as a systemd service, and Ansible will not
+> deploy the application. The results below remain valid evidence that the pinned runtime installs cleanly on
+> Python 3.14 and that the backend works as a non-root user with a read-only database; the same hardening is
+> planned for the container (non-root, read-only root filesystem, health probes on `/api/health`).
+> The rehearsal was re-run on commit `c18a86a` (after Rule A) with 26/26 checks, adding SQLite write
+> attempts and the market-value label; see `PROJECT_STATUS.md` §5.
+
 **Date:** 2026-11-25 · **Where:** WSL Ubuntu 26.04 LTS with systemd as PID 1 (same release as the planned EC2 image)
 · **Python:** system `/usr/bin/python3` 3.14.4 · **Code:** `git archive` of the committed tree (no local files)
 
@@ -37,7 +45,7 @@ This rehearsal mirrors the planned Ansible *backend* role. Everything it created
 
 Memory (RSS) after start-up and checks: **280 MB**.
 
-## systemd unit used (template for the Ansible role)
+## systemd unit used (was planned as the Ansible template; superseded by the EKS Deployment)
 
 ```ini
 [Unit]

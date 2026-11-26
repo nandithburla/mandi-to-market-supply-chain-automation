@@ -32,6 +32,16 @@ crash.*.log
 tfplan
 *.tfplan
 
+# ---------- Kubernetes / containers ----------
+kubeconfig
+*.kubeconfig
+.kube/
+# real secret manifests are never committed (create Secrets from local files with kubectl)
+*.secret.yaml
+*.secret.yml
+openrouter*.key
+openrouter*.txt
+
 # ---------- Ansible ----------
 infra/ansible/inventory/hosts.ini
 *.retry
