@@ -17,15 +17,15 @@ From Windows the folder is reachable at `\\wsl$\Ubuntu\home\nandu\projects\mandi
 | Python | 3.14.4 | Ubuntu (`python3-venv`) |
 | Node.js / npm | 22.22.1 / 9.2.0 | Ubuntu (frontend builds) |
 | sqlite3, jq, rsync, unzip | — | Ubuntu |
+| kubectl | v1.37.3 (installed 2026-11-27) | official binary from `dl.k8s.io`, SHA-256 verified, `/usr/local/bin/kubectl`; kubectl supports clusters within ±1 minor version, so re-install a matching version once the EKS version is chosen (D11) |
+| Helm | v4.3.2 (installed 2026-11-27) | official release from `get.helm.sh` (latest stable per `helm/helm` GitHub releases), SHA-256 verified, `/usr/local/bin/helm` |
 
-## To install in Phase 1 (not yet installed)
+## Still to install (needs a decision first)
 
 | Tool | Planned source | Notes |
 |---|---|---|
-| Docker Engine | Docker's official apt repository for Ubuntu (D12) | today `docker` resolves to the Windows Docker Desktop shim, with no engine in WSL |
-| kubectl | official Kubernetes package repository (`pkgs.k8s.io`), minor version matching the EKS version (D11) | |
-| Helm | official Helm release, checksum verified | |
-| kind (optional, D19) | official release binary, checksum verified | free local cluster to test manifests |
+| Docker Engine | Docker's official apt repository for Ubuntu (**decision D12 open**) | today `docker` resolves to the Windows Docker Desktop shim, with no engine in WSL |
+| kind (optional, **decision D19 open**) | official release binary, checksum verified | free local cluster to test manifests |
 
 Each install is explained before it runs; nothing is downloaded from unofficial sources.
 

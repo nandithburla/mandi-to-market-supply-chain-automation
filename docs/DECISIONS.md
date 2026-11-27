@@ -19,6 +19,9 @@ Approved decisions are binding; open decisions need the owner's approval before 
 | 2026-11-27 | Separate Dockerfiles/images for frontend and backend; ECR repositories `mandi-frontend`, `mandi-backend` |
 | 2026-11-27 | First deployment manual from WSL; GitHub Actions automation afterwards; OIDC instead of stored AWS keys |
 | 2026-11-27 | Terraform state stays local until an S3 backend is approved |
+| 2026-11-27 | **Architecture documents and the 15-phase plan approved** (incl. the dependency-based ordering: Phase 6a before AWS; Nagios node-metric checks after Phase 11). Open decisions are NOT implicitly approved |
+| 2026-11-27 | **D1 approved:** the existing read-only SQLite database is baked into the backend image; runtime access stays read-only; no EBS unless needed; no PostgreSQL without separate approval |
+| 2026-11-27 | **D2 approved:** F5's maintained NGINX Ingress Controller (not the retired community `ingress-nginx`) |
 
 ## Superseded
 
@@ -34,8 +37,8 @@ Approved decisions are binding; open decisions need the owner's approval before 
 
 | ID | Decision | Options | Recommendation | Needed by |
 |---|---|---|---|---|
-| D1 | SQLite storage on Kubernetes | A bake read-only DB into backend image · B EBS PVC (RWO) · C EFS · D S3 download | **A** (app never writes; replicas safe; no CSI/IAM/EBS) | Phase 6 |
-| D2 | Ingress controller | **F5 NGINX Ingress Controller** (maintained) · community `ingress-nginx` (**retired March 2026**, no security fixes) · Gateway API (NGINX Gateway Fabric) | **F5 NGINX Ingress Controller** via Helm | Phase 8 |
+| ~~D1~~ | ~~SQLite storage on Kubernetes~~ | **APPROVED 2026-11-27: option A** (see Approved) | — | — |
+| ~~D2~~ | ~~Ingress controller~~ | **APPROVED 2026-11-27: F5 NGINX Ingress Controller** (see Approved) | — | — |
 | D3 | Load balancer integration | AWS Load Balancer Controller (NLB, IAM role) · legacy in-tree Service LoadBalancer | **AWS Load Balancer Controller** | Phase 3 (IAM) / 8 |
 | D4 | Private-subnet egress for nodes | single NAT gateway · NAT per AZ · nodes in public subnets (no NAT) · VPC endpoints | **Single NAT gateway** if Phase 2 pricing is acceptable; otherwise discuss public nodes | Phase 3 |
 | D5 | OpenRouter key in Kubernetes | Kubernetes Secret created from WSL · AWS Secrets Manager + External Secrets Operator | **Kubernetes Secret** first; ESO optional later | Phase 8 |

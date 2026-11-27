@@ -1,6 +1,7 @@
 # Architecture: Mandi to Market Supply Chain Automation
 
-**Status:** target architecture, approved 2026-11-27. **Nothing in this document has been provisioned yet.**
+**Status:** target architecture, approved by the owner 2026-11-27 (with decisions D1 and D2).
+**Nothing in this document has been provisioned yet.**
 It replaces the earlier two-EC2 design (see "Superseded design" at the end).
 Open decisions are tracked in [DECISIONS.md](DECISIONS.md); the step-by-step plan is in [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md).
 
@@ -26,7 +27,7 @@ Open decisions are tracked in [DECISIONS.md](DECISIONS.md); the step-by-step pla
 | **AWS EKS** | Managed Kubernetes control plane (run by AWS) | Running pods itself (worker nodes do) |
 | **Kubernetes / kubectl** | Runs and heals the application pods; `kubectl` is the client | Provisioning AWS resources |
 | **Helm** | Installs third-party charts: NGINX Ingress Controller, Prometheus/Grafana stack, (AWS Load Balancer Controller) | Our own app manifests (plain YAML in `k8s/`) |
-| **Nginx Ingress Controller** | Single entry point in EKS: `/` → frontend, `/api` → backend | — |
+| **Nginx Ingress Controller** | **F5 NGINX Ingress Controller** (D2, approved; the community `ingress-nginx` is retired). Single entry point in EKS: `/` → frontend, `/api` → backend | — |
 | **Ansible** | Configures the **Nagios EC2 server** from WSL (packages, Nagios, plugins, NRPE, firewall, services) | The EKS control plane or EKS-managed worker nodes; the application |
 | **Nagios Core + Plugins + NRPE** | Infrastructure and service checks with WARNING/CRITICAL alerts | Time-series metrics/dashboards |
 | **Prometheus** | Collects node, pod, container (and app/ingress) metrics inside EKS | Alerting e-mails / host checks (Nagios) |
@@ -75,7 +76,7 @@ EKS requires subnets in at least two Availability Zones.
 - Secret `openrouter` (created out-of-band, **never committed**; see section 6)
 - Ingress (`ingressClassName: nginx`): `/api` → backend, `/` → frontend
 
-## 4. SQLite storage strategy on Kubernetes (Phase 7/8 decision D1)
+## 4. SQLite storage strategy on Kubernetes (decision D1: option A APPROVED 2026-11-27)
 
 Facts established by local testing:
 - The backend **only reads** the database; nothing writes at runtime (health check and assistant open it with
@@ -91,7 +92,7 @@ Facts established by local testing:
 | C. EFS (ReadWriteMany) | EFS CSI driver | Shared across nodes | SQLite locking over NFS is unsafe; **not recommended** |
 | D. Download at start (initContainer from S3) | S3 bucket + IAM | Image stays small | Extra bucket, IAM and failure point; no benefit over A |
 
-**Recommendation: A.** Multiple backend replicas are safe because none of them writes. Backup is the git
+**Decision: A (approved).** Multiple backend replicas are safe because none of them writes. Backup is the git
 history (raw data + pipeline) plus the immutable ECR image tags. If a write feature is ever added, switch to
 B with a single replica, `strategy: Recreate`, and EBS snapshots, or discuss a client/server database first
 (PostgreSQL will not be introduced without approval).

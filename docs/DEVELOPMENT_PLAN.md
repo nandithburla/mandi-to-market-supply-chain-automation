@@ -1,6 +1,8 @@
 # Development Plan
 
-Plan approved 2026-11-27 for the EKS architecture ([ARCHITECTURE.md](ARCHITECTURE.md)).
+Plan approved by the owner 2026-11-27 for the EKS architecture ([ARCHITECTURE.md](ARCHITECTURE.md)), including
+the dependency-based ordering. Decisions D1 and D2 approved; all other decisions remain open.
+**Current phase: Phase 1** (kubectl/Helm done; Docker waits for D12).
 Approval gates are marked **⛔ APPROVAL**. Open decisions (D1…D20) are in [DECISIONS.md](DECISIONS.md).
 
 ## Global rules (apply to every phase)
@@ -29,9 +31,9 @@ Evidence: `docs/reports/PROJECT_STATUS.md` and the other reports in `docs/report
 |---|---|
 | Git 2.53, GitHub CLI 2.105 (logged in as `nandithburla`) | ✅ installed |
 | Terraform 1.17.2, Ansible core 2.20.1 + ansible-lint 26.1.1, AWS CLI 2.42.3, Node 22, Python 3.14 | ✅ installed |
-| Docker Engine in WSL (D12) | ❌ to install (only the Windows Docker Desktop shim is on the PATH) |
-| kubectl, Helm | ❌ to install from official sources |
-| kind (D19, optional) | ❌ optional |
+| kubectl v1.37.3, Helm v4.3.2 | ✅ installed 2026-11-27 (official binaries, SHA-256 verified) |
+| Docker Engine in WSL (D12) | ⏳ waits for decision D12 (only the Windows Docker Desktop shim is on the PATH) |
+| kind (D19, optional) | ⏳ waits for decision D19 |
 
 Deliverables: tools installed from official repositories with signature/checksum verification; versions recorded
 in `docs/SETUP_LOCAL.md`. No AWS access needed.
