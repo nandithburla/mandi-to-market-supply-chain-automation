@@ -87,7 +87,8 @@ def test_llm_answer_used_when_grounded(monkeypatch):
     assert r["source"] == "llm" and r["notice"] is None
     assert top["mandi"] in r["answer"]
     assert r["intent"] == "arrivals" and r["data"][0]["mandi"] == top["mandi"]
-    assert len(fake.calls) == 2
+    # keywords already found crop + topic, so the planner is skipped (saves free-tier calls): 1 call = explainer
+    assert len(fake.calls) == 1
     assert fake.calls[0]["timeout"] == (5.0, 20.0)
     assert fake.calls[0]["headers"]["Authorization"] == f"Bearer {FAKE_KEY}"
 
@@ -149,11 +150,11 @@ def test_unavailable_llm_falls_back_to_database(monkeypatch, failure):
 def test_retry_once_on_rate_limit_then_succeed(monkeypatch):
     top = top_wheat()
     fake = use(monkeypatch, FakeOpenRouter(
-        planner=[FakeResp(status=429), FakeResp(content=planner_json())],
-        explainer=FakeResp(content=f"{top['mandi']}: {top['total_arrivals_quintal']} quintals")))
+        planner=FakeResp(content=planner_json()),
+        explainer=[FakeResp(status=429), FakeResp(content=f"{top['mandi']}: {top['total_arrivals_quintal']} quintals")]))
     r = assistant.answer(Q)
     assert r["source"] == "llm"
-    assert len(fake.calls) == 3
+    assert len(fake.calls) == 2          # explainer: 429, then retried once and succeeded
 
 
 def test_broken_planner_json_uses_keyword_router(monkeypatch):

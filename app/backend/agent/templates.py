@@ -68,16 +68,95 @@ def render(res: ToolResult) -> str:
     return _with_notes(fn(res), res)
 
 
+def _location(r: dict) -> str:
+    parts = [x for x in (r.get("district"), r.get("state")) if x and x != "Unknown District"]
+    return ", ".join(parts) if parts else "location not recorded"
+
+
 def _render_arrivals(res: ToolResult) -> str:
     f, scope = res.facts, _scope(res)
-    head = (f"Mandis ranked by arrivals ({f['ranking']})" + (f" for {scope}" if scope else "")
-            + f", {f['period']}:")
-    lines = [head]
-    for i, r in enumerate(res.rows[:5], 1):
-        crop = f" of {r['crop']}" if r.get("crop") and r["crop"] != "All crops" else ""
-        lines.append(f"{i}. {r['mandi']} — {n(r['total_arrivals_quintal'])} quintals{crop}")
-    lines.append(f"Total across all {n(f['mandis_matching'])} matching mandis: "
-                 f"{n(f['total_arrivals_quintal_all_matching'])} quintals ({n(f['records_matching'])} records).")
+    first = res.rows[0]
+    word = "lowest" if f["ranking"] == "lowest first" else "highest"
+    crop_words = (", ".join(res.filters["crops"]) + " ") if res.filters.get("crops") else ""
+    where_words = (" " + " ".join(b for b in [("in " + " and ".join(res.filters["states"])) if res.filters.get("states") else "",
+                                               (f"in {res.filters['district']} district") if res.filters.get("district") else ""] if b))
+    lines = [f"The mandi with the {word} {crop_words.lower()}arrivals{where_words.rstrip()} is {first['mandi']}.",
+             f"• Total arrivals: {n(first['total_arrivals_quintal'])} quintals",
+             f"• Location: {_location(first)}",
+             f"• Period: {f['period']}"]
+    if len(res.rows) > 1:
+        lines.append(f"\nRanking ({f['ranking']}" + (f", {scope}" if scope else "") + "):")
+        for i, r in enumerate(res.rows[:5], 1):
+            crop = f" of {r['crop']}" if r.get("crop") and r["crop"] != "All crops" and not res.filters.get("crops") else ""
+            lines.append(f"{i}. {r['mandi']} ({_location(r)}) — {n(r['total_arrivals_quintal'])} quintals{crop}")
+    lines.append(f"\nAll {n(f['mandis_matching'])} matching mandis together received "
+                 f"{n(f['total_arrivals_quintal_all_matching'])} quintals ({n(f['records_matching'])} records). "
+                 "This is based on the available database records.")
+    return "\n".join(lines)
+
+
+def _render_turnover(res: ToolResult) -> str:
+    f = res.facts
+    first = res.rows[0]
+    word = "lowest" if f["ranking"] == "lowest first" else "highest"
+    scope = _scope(res)
+    lines = [f"The mandi with the {word} estimated turnover" + (f" for {scope}" if scope else "")
+             + f" is {first['mandi']}.",
+             f"• Estimated turnover: {rs(first['estimated_turnover_rs'])}",
+             f"• Arrivals behind it: {n(first['total_arrivals_quintal'])} quintals",
+             f"• Location: {_location(first)}",
+             f"• Period: {f['period']}"]
+    if len(res.rows) > 1:
+        lines.append(f"\nRanking ({f['ranking']}):")
+        for i, r in enumerate(res.rows[:5], 1):
+            lines.append(f"{i}. {r['mandi']} ({_location(r)}) — {rs(r['estimated_turnover_rs'])}")
+    lines.append(f"\nTotal estimated market value of all {n(f['mandis_matching'])} matching mandis: "
+                 f"{rs(f['total_estimated_market_value_rs'])}.")
+    return "\n".join(lines)
+
+
+def _render_season(res: ToolResult) -> str:
+    f = res.facts
+    lines = []
+    gk = f.get("general_knowledge") or {}
+    if gk:
+        lines.append("General agricultural knowledge (north India, not from the database):")
+        for s, info in gk.items():
+            lines.append(f"• {s}: sown {info['sowing']}, harvested {info['harvest']}; typical crops: "
+                         f"{', '.join(info['typical_crops'])}.")
+    if res.rows:
+        lines.append(f"\nFrom the database ({f['database_period']}):")
+        for r in res.rows:
+            share = (f"; {n(r['share_in_usual_harvest_months_pct'])}% of its arrivals came in the usual harvest months"
+                     if r.get("share_in_usual_harvest_months_pct") is not None else "")
+            lines.append(f"• {r['crop']} ({r['season_general_knowledge']}): arrivals peaked in "
+                         f"{r['peak_arrival_month_in_data']} ({n(r['peak_month_arrivals_quintal'])} quintals), "
+                         f"total {n(r['total_arrivals_quintal'])} quintals{share}.")
+    else:
+        lines.append("\nNone of these crops are in the database, so I have no arrival figures for them.")
+    return "\n".join(lines)
+
+
+def _render_crop_list(res: ToolResult) -> str:
+    f = res.facts
+    lines = [f"The database contains {n(f['crop_count'])} crops: {', '.join(f['crops'])} "
+             f"(records from {f['period']})."]
+    for r in res.rows:
+        lines.append(f"• {r['crop']}: {n(r['total_arrivals_quintal'])} quintals of arrivals in {n(r['mandis'])} mandis"
+                     + (f", average price {rs(r['average_price'])}/qtl (MSP {rs(r['msp'])})" if r.get("average_price") else ""))
+    lines.append("Ask about any of them, for example “Which mandi has the highest cotton arrivals?”")
+    return "\n".join(lines)
+
+
+def _render_data_coverage(res: ToolResult) -> str:
+    from datetime import date as _d
+    from agent.entities import fmt_date
+    f = res.facts
+    lines = [f"Your database contains records from {fmt_date(_d.fromisoformat(f['date_from']))} to "
+             f"{fmt_date(_d.fromisoformat(f['date_to']))}. The latest date available is "
+             f"{fmt_date(_d.fromisoformat(f['latest_date']))}."]
+    for r in res.rows:
+        lines.append(f"• {r['dataset']}: {r['first_date']} to {r['last_date']} ({n(r['records'])} records)")
     return "\n".join(lines)
 
 
@@ -86,9 +165,9 @@ def _render_arrivals_comparison(res: ToolResult) -> str:
     lines = [f"Arrivals compared by {f['compared_by']}" + (f" for {_scope(res)}" if _scope(res) else "")
              + f", {f['period']}:"]
     for i, r in enumerate(res.rows, 1):
-        key = r.get("state") or r.get("crop")
-        lines.append(f"{i}. {key} — {n(r['total_arrivals_quintal'])} quintals from {n(r['mandis'])} mandis "
-                     f"({n(r['records'])} records)")
+        key = r.get("mandi") or r.get("state") or r.get("crop")
+        src = "" if r.get("mandi") else f" from {n(r['mandis'])} mandis"
+        lines.append(f"{i}. {key} — {n(r['total_arrivals_quintal'])} quintals{src} ({n(r['records'])} records)")
     if f.get("leader_ahead_by_pct") is not None:
         lines.append(f"{f['leader']} is ahead of {f['runner_up']} by {n(f['difference_quintal'])} quintals "
                      f"({n(f['leader_ahead_by_pct'])}%).")
@@ -245,6 +324,10 @@ def _render_help(res: ToolResult) -> str:
 
 _RENDERERS = {
     "arrivals": _render_arrivals,
+    "turnover": _render_turnover,
+    "season": _render_season,
+    "crop_list": _render_crop_list,
+    "data_coverage": _render_data_coverage,
     "arrivals_comparison": _render_arrivals_comparison,
     "arrivals_trend": _render_arrivals_trend,
     "prices": _render_prices,

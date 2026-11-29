@@ -54,6 +54,7 @@ def price_vs_msp(ents: Entities) -> ToolResult:
         f"SELECT {mandi_sel} AS mandi, pf.crop AS crop, ROUND(AVG(pf.modal_price), 2) AS average_price, "
         f"ROUND(AVG(pf.msp_per_quintal), 2) AS average_msp, {GAP} AS average_gap, "
         f"SUM(pf.below_msp) AS below_msp_count, COUNT(*) AS total_records, "
+        f"COUNT(pf.msp_per_quintal) AS records_with_msp, "   # base of pct_below_msp (records without MSP excluded)
         f"ROUND(100.0 * SUM(pf.below_msp) / NULLIF(COUNT(pf.msp_per_quintal), 0), 2) AS pct_below_msp "
         f"FROM {FROM} WHERE {w} {'' if by_crop_only else 'AND m.mandi_name IS NOT NULL'} "
         f"GROUP BY {group} {having} ORDER BY {order_by} LIMIT ?", p + [limit_of(ents)])

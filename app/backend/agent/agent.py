@@ -3,5 +3,5 @@
 from agent.assistant import answer
 
 
-def ask_agent(query: str) -> dict:
-    return answer(query)
+def ask_agent(query: str, history: list | None = None) -> dict:
+    return answer(query, history)

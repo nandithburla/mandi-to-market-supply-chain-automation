@@ -1,0 +1,58 @@
+# =====================================================================================================
+# ansible/site.yml: the playbook that configures the Nagios monitoring server
+# -----------------------------------------------------------------------------------------------------
+# WHAT: Play 1 (runs on this laptop) discovers what must be monitored right now:
+#         - the public DNS name of the application load balancer (from Kubernetes)
+#         - the private IPs of the EKS worker nodes (from the EC2 API)
+#       Play 2 (runs on the Nagios server over SSH) installs and configures Nagios with role "nagios".
+# WHY:  node IPs and the load balancer name change on every deployment; discovering them each run keeps
+#       the Nagios configuration true to the real infrastructure (no hard-coded or fake hosts).
+# RUN:  cd ansible && ansible-playbook site.yml          (re-run any time nodes change)
+#       check only:  ansible-playbook site.yml --syntax-check
+# Ansible configures ONLY this server: not EKS, not the worker nodes, not the application (approved scope).
+# =====================================================================================================
+
+- name: Discover the current monitoring targets (runs locally in WSL)
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - group_vars/nagios_servers/vars.yml
+  tasks:
+    # Empty while AWS has not created the load balancer yet (e.g. the account cannot create load balancers).
+    # Then the public-URL checks are left out (never pointed at a fake address) and are added automatically
+    # the next time this playbook runs after the load balancer exists.
+    - name: Read the load balancer DNS name of the NGINX Ingress Controller Service
+      ansible.builtin.command: >-
+        kubectl get service {{ ingress_service_name }} -n {{ ingress_namespace }}
+        -o jsonpath={.status.loadBalancer.ingress[0].hostname}
+      register: ingress_hostname
+      changed_when: false
+
+    - name: List the running EKS worker nodes (name and private IP) from the EC2 API
+      ansible.builtin.command: >-
+        aws ec2 describe-instances --profile {{ aws_profile }} --region {{ aws_region }}
+        --filters Name=tag:eks:cluster-name,Values={{ eks_cluster_name }} Name=instance-state-name,Values=running
+        --query "Reservations[].Instances[].{name: PrivateDnsName, ip: PrivateIpAddress}" --output json
+      register: worker_nodes
+      changed_when: false
+
+    - name: Remember the targets for the next play
+      ansible.builtin.set_fact:
+        discovered_app_hostname: "{{ ingress_hostname.stdout }}"
+        discovered_worker_nodes: "{{ worker_nodes.stdout | from_json | sort(attribute='ip') }}"
+
+    - name: Show what will be monitored
+      ansible.builtin.debug:
+        msg:
+          - "Application endpoint: {{ discovered_app_hostname or 'NONE YET (load balancer not created): public-URL checks skipped' }}"
+          - "Worker nodes: {{ discovered_worker_nodes | map(attribute='ip') | join(', ') }}"
+
+- name: Configure the Nagios monitoring server
+  hosts: nagios_servers
+  become: true # package installation and /etc changes need root on the server
+  vars:
+    mandi_app_hostname: "{{ hostvars['localhost'].discovered_app_hostname }}"
+    eks_worker_nodes: "{{ hostvars['localhost'].discovered_worker_nodes }}"
+  roles:
+    - nagios

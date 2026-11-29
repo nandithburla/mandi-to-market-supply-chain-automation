@@ -1,0 +1,79 @@
+{# =====================================================================================================
+   roles/nagios/templates/mandi-public-proxy.conf.j2 -> /etc/apache2/sites-available/mandi-public-proxy.conf
+   -----------------------------------------------------------------------------------------------------
+   WHAT: the PUBLIC entry point of the application (Fallback B, approved 2026-11-29):
+         Internet -> :443 this Apache (TLS, Let's Encrypt) -> worker node :31218 (NGINX Ingress NodePort)
+                  -> NGINX Ingress Controller -> /api -> backend pods, / -> frontend pods
+   WHY:  AWS currently refuses to create load balancers for this account, so the existing Nagios EC2
+         (the only machine with a public IP) forwards traffic into the private EKS worker nodes.
+   HOW:  port 80 only answers Let's Encrypt validation and redirects everything else to https://.
+         Port 443 terminates TLS and proxies to BOTH worker nodes (balancer = if one node is down, the other
+         one is used). The Nagios dashboard is NOT served here (see nagios-ui.conf on port 8080).
+   ===================================================================================================== #}
+# Managed by Ansible (roles/nagios/templates/mandi-public-proxy.conf.j2) - do not edit on the server.
+
+# ---------- Port 80: Let's Encrypt validation + redirect to HTTPS ----------
+<VirtualHost *:80>
+    ServerName {{ public_hostname }}
+    ServerAlias {{ ansible_host }}
+
+    # Let's Encrypt (HTTP-01) puts a one-time token file here and fetches it from the internet to prove
+    # we control the hostname. This is the only content ever served over plain HTTP.
+    Alias /.well-known/acme-challenge/ {{ acme_webroot }}/.well-known/acme-challenge/
+    <Directory "{{ acme_webroot }}">
+        Options None
+        AllowOverride None
+        Require all granted
+    </Directory>
+
+    # Everything else: permanent redirect to the HTTPS address (same path and query string).
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+    RewriteRule ^ https://{{ public_hostname }}%{REQUEST_URI} [R=301,L]
+
+    ErrorLog ${APACHE_LOG_DIR}/mandi-public-error.log
+    CustomLog ${APACHE_LOG_DIR}/mandi-public-access.log combined
+</VirtualHost>
+
+{% if nagios_https_ready %}
+# ---------- Port 443: HTTPS reverse proxy to the EKS ingress ----------
+<VirtualHost *:443>
+    ServerName {{ public_hostname }}
+
+    # TLS with the certificate issued by Let's Encrypt (renewed automatically by certbot.timer).
+    SSLEngine on
+    SSLCertificateFile    /etc/letsencrypt/live/{{ public_hostname }}/fullchain.pem
+    SSLCertificateKeyFile /etc/letsencrypt/live/{{ public_hostname }}/privkey.pem
+    # Only modern TLS versions.
+    SSLProtocol -all +TLSv1.2 +TLSv1.3
+    # Browsers remember for 1 day to use HTTPS only (short on purpose: this is a temporary hostname).
+    Header always set Strict-Transport-Security "max-age=86400"
+
+    # The two EKS worker nodes, port 31218 = NodePort of the F5 NGINX Ingress Controller (discovered by
+    # Ansible from the EC2 API on every run, so replaced nodes are picked up). connectiontimeout=3: give up
+    # on a dead node after 3 s; retry=10: try it again after 10 s.
+    <Proxy "balancer://mandi-ingress">
+{% for node in eks_worker_nodes %}
+        BalancerMember "http://{{ node.ip }}:{{ ingress_http_nodeport }}" connectiontimeout=3 retry=10
+{% endfor %}
+        ProxySet lbmethod=byrequests
+    </Proxy>
+
+    # Keep the original Host header and tell the app the visitor used HTTPS. mod_proxy adds
+    # X-Forwarded-For (visitor IP) and X-Forwarded-Host automatically.
+    ProxyPreserveHost On
+    RequestHeader set X-Forwarded-Proto "https"
+    # The AI assistant can need up to ~104 s (worst case), so wait up to 120 s for an answer
+    # (same value as the Ingress annotation and docker/gateway-nginx.conf).
+    ProxyTimeout 120
+
+    # Every path (/, /risk, /assets/..., /api/...) unchanged to the ingress, which does the routing.
+    ProxyPass        "/" "balancer://mandi-ingress/"
+    ProxyPassReverse "/" "balancer://mandi-ingress/"
+
+    ErrorLog ${APACHE_LOG_DIR}/mandi-public-error.log
+    CustomLog ${APACHE_LOG_DIR}/mandi-public-access.log combined
+</VirtualHost>
+{% else %}
+# HTTPS vhost not enabled yet: no Let's Encrypt certificate exists for {{ public_hostname }}.
+{% endif %}

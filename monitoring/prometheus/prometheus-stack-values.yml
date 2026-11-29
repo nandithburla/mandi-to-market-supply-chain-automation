@@ -1,0 +1,145 @@
+# =====================================================================================================
+# monitoring/prometheus/prometheus-stack-values.yml: kube-prometheus-stack chart settings
+# -----------------------------------------------------------------------------------------------------
+# WHAT: one Helm chart installs the whole metrics stack into namespace "monitoring":
+#   - Prometheus           : scrapes and stores metrics every 30 s (time series database)
+#   - node-exporter        : one pod per worker node; CPU, memory, disk, network of the NODE (port 9100)
+#   - kube-state-metrics   : state of Kubernetes objects (pods ready, restarts, deployment replicas)
+#   - Alertmanager         : receives alerts fired by Prometheus rules
+#   - Grafana              : dashboards on top of Prometheus (data source pre-configured)
+#   - Prometheus Operator  : manages the above through ServiceMonitor/PrometheusRule objects
+# WHY:  Nagios answers "is it up right now?"; Prometheus/Grafana answer "how is it behaving over time?".
+# INSTALL (chart pinned to 94.2.0; the Grafana admin Secret must exist first, see grafana.admin below):
+#   helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+#   helm install monitoring prometheus-community/kube-prometheus-stack --version 94.2.0 \
+#     --namespace monitoring -f monitoring/prometheus/prometheus-stack-values.yml
+# ACCESS (D9, nothing public):  kubectl port-forward -n monitoring svc/monitoring-grafana 3000:80
+#                               kubectl port-forward -n monitoring svc/monitoring-kube-prometheus-prometheus 9090:9090
+# =====================================================================================================
+
+# ---------- Control-plane components we CANNOT scrape on EKS ----------
+# AWS runs etcd, the scheduler and the controller manager for us and does not expose their metrics
+# endpoints; kube-proxy on EKS only listens on 127.0.0.1. Leaving these on would show permanently DOWN
+# targets, which would be misleading, so they are switched off.
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+prometheus:
+  prometheusSpec:
+    # Pick up EVERY ServiceMonitor/PodMonitor/rule in the cluster (e.g. the NGINX Ingress one), not only
+    # those created by this chart.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    scrapeInterval: 30s
+    # Keep 4 days of metrics = the planned live demonstration period. Storage is the node disk
+    # (emptyDir): no EBS volume is created; data is lost only if the Prometheus pod is rescheduled.
+    retention: 4d
+    resources:
+      requests:
+        cpu: 100m
+        memory: 512Mi
+      limits:
+        memory: 1Gi
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 48Mi
+      limits:
+        memory: 128Mi
+
+prometheusOperator:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+kube-state-metrics:
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+prometheus-node-exporter:
+  # hostNetwork (chart default): node-exporter listens on <node IP>:9100, which is also what Nagios checks
+  # (security group rule in terraform/security-groups.tf allows only the Nagios server).
+  resources:
+    requests:
+      cpu: 20m
+      memory: 32Mi
+    limits:
+      memory: 96Mi
+
+grafana:
+  # The admin password is NOT written here. It comes from a Secret you create once from WSL:
+  #   kubectl create namespace monitoring
+  #   kubectl create secret generic grafana-admin -n monitoring \
+  #     --from-literal=admin-user=admin --from-literal=admin-password="$(openssl rand -base64 18)"
+  # Read it later with:
+  #   kubectl get secret grafana-admin -n monitoring -o jsonpath='{.data.admin-password}' | base64 -d; echo
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  service:
+    type: ClusterIP # reachable only through kubectl port-forward (D9)
+  # Our own dashboards (monitoring/grafana/dashboards/*.json) are loaded from ConfigMaps labelled
+  # grafana_dashboard=1 by the dashboard sidecar (enabled by default in this chart).
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 384Mi
+
+# ---------- Application alert rules (real conditions, evaluated by Prometheus) ----------
+additionalPrometheusRulesMap:
+  mandi-application:
+    groups:
+      - name: mandi.rules
+        rules:
+          - alert: MandiBackendReplicasUnavailable
+            # fewer ready backend pods than desired for 2 minutes
+            expr: kube_deployment_status_replicas_available{namespace="mandi",deployment="mandi-backend"} < kube_deployment_spec_replicas{namespace="mandi",deployment="mandi-backend"}
+            for: 2m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Backend has fewer ready pods than desired"
+          - alert: MandiBackendDown
+            expr: kube_deployment_status_replicas_available{namespace="mandi",deployment="mandi-backend"} == 0
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "No backend pod is ready: /api is down"
+          - alert: MandiFrontendDown
+            expr: kube_deployment_status_replicas_available{namespace="mandi",deployment="mandi-frontend"} == 0
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "No frontend pod is ready: website is down"
+          - alert: MandiPodRestartingOften
+            expr: increase(kube_pod_container_status_restarts_total{namespace="mandi"}[15m]) > 3
+            labels:
+              severity: warning
+            annotations:
+              summary: "A mandi pod restarted more than 3 times in 15 minutes"

@@ -14,6 +14,9 @@ router = APIRouter()
 
 class AgentQueryRequest(BaseModel):
     query: str = Field(..., max_length=500)
+    # Optional: the last few questions the user asked in this chat (oldest first), so follow-ups such as
+    # "what about rice?" keep the previous topic. Not stored anywhere on the server.
+    history: list[str] = Field(default_factory=list, max_length=6)
 
 @router.get("/health")
 def health_check():
@@ -146,7 +149,8 @@ def agent_query(req: AgentQueryRequest):
     if not req.query or not req.query.strip():
         raise HTTPException(status_code=400, detail="Query cannot be empty.")
     try:
-        result = market_service.process_ai_query(req.query.strip())
+        history = [h[:500] for h in req.history if isinstance(h, str)]
+        result = market_service.process_ai_query(req.query.strip(), history)
         return result
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

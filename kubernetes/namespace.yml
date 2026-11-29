@@ -1,0 +1,19 @@
+# =====================================================================================================
+# namespace.yml: a separate "folder" inside the cluster for the application
+# -----------------------------------------------------------------------------------------------------
+# WHAT: creates namespace "mandi". All application objects (ConfigMap, Deployments, Services, Ingress,
+#       the optional OpenRouter Secret) live here.
+# WHY:  separates our app from system components (kube-system), the ingress controller (nginx-ingress)
+#       and monitoring (monitoring). GitHub Actions is allowed to change ONLY this namespace (eks.tf).
+# HOW:  the Pod Security Admission labels make Kubernetes REJECT any pod in this namespace that runs as
+#       root, allows privilege escalation or keeps Linux capabilities ("restricted" profile).
+# Apply order: this file first (kubectl apply -f kubernetes/namespace.yml).
+# =====================================================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mandi
+  labels:
+    app.kubernetes.io/part-of: mandi-to-market
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest

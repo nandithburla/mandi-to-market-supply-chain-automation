@@ -1,0 +1,31 @@
+# =====================================================================================================
+# configmap.yml: NON-secret settings of the backend
+# -----------------------------------------------------------------------------------------------------
+# WHAT: environment variables read by app/backend/agent/llm_client.py (AI assistant settings).
+# WHY:  settings belong outside the image so they can change without a rebuild. A ConfigMap is plain text,
+#       so it must NEVER contain the OpenRouter API key; that comes from the optional Secret
+#       "mandi-openrouter" (see examples/secret.example.yml), created by hand, never committed.
+# HOW:  backend-deployment.yml loads every key below with `envFrom: configMapRef`.
+#       Values are the application's own defaults (written out so they are visible and explainable).
+# =====================================================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mandi-backend-config
+  namespace: mandi
+  labels:
+    app.kubernetes.io/name: mandi-backend
+    app.kubernetes.io/part-of: mandi-to-market
+data:
+  # Which OpenRouter model to use when a key is configured. Tested 2026-11-29: "openrouter/free" (the app's
+  # default) picks a random free model and often returned empty answers; this free model answered reliably
+  # (valid JSON 3/3, ~1-4 s). Free tier: 50 requests/day (1,000/day after a one-time $10 credit purchase).
+  OPENROUTER_MODEL: "baidu/ernie-5.5-flash-preview:free"
+  # Network timeouts for each AI call (seconds). Worst case per question is about 104 s
+  # (2 calls x 2 attempts x (5 + 20) s + pauses), which is why the Ingress read timeout is 120 s.
+  OPENROUTER_CONNECT_TIMEOUT: "5"
+  OPENROUTER_READ_TIMEOUT: "20"
+  OPENROUTER_MAX_RETRIES: "1"
+  # After 3 failed AI calls the app stops calling OpenRouter for 60 s and answers from the database only.
+  OPENROUTER_BREAKER_THRESHOLD: "3"
+  OPENROUTER_BREAKER_COOLDOWN: "60"

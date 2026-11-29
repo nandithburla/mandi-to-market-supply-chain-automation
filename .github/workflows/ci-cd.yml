@@ -1,0 +1,193 @@
+# =====================================================================================================
+# .github/workflows/ci-cd.yml: test -> build -> push to ECR -> deploy to EKS -> verify
+# -----------------------------------------------------------------------------------------------------
+# WHEN:  every pull request (test + build checks only) and every push to main (full pipeline).
+#        Can also be started by hand from the Actions tab (workflow_dispatch).
+# HOW AWS ACCESS WORKS (no stored keys): the deploy job asks GitHub for a signed OIDC token; AWS checks it
+#        against the trust policy of role mandi-demo-github-actions-deploy (terraform/iam.tf: this repo,
+#        branch main only) and returns credentials valid for ~1 hour. The role may only push the two ECR
+#        repositories and change objects in Kubernetes namespace "mandi".
+# ONE-TIME SETUP (repository Settings -> Secrets and variables -> Actions -> Variables, NOT secrets,
+#        because none of these values is secret):
+#        AWS_DEPLOY_ROLE_ARN = terraform output -raw github_actions_role_arn
+# Image tags = the commit SHA, so every running pod can be traced to the exact commit that built it.
+# =====================================================================================================
+name: CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Default: read-only access to the repository contents. The deploy job adds id-token: write for OIDC.
+permissions:
+  contents: read
+
+# Never run two deployments at the same time; a newer push waits for the running one.
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: eu-north-1
+  EKS_CLUSTER: mandi-eks
+  K8S_NAMESPACE: mandi
+
+jobs:
+  # ---------------------------------------------------------------------------------------------
+  # 1. Application tests and frontend build
+  # ---------------------------------------------------------------------------------------------
+  test:
+    name: Backend tests and frontend build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.14 (same version as the backend image)
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: app/backend/requirements-dev.txt
+
+      - name: Install backend dependencies (pinned versions)
+        working-directory: app/backend
+        run: pip install -r requirements-dev.txt
+
+      - name: Run the backend test suite (162 tests)
+        working-directory: app/backend
+        run: python -m pytest -q
+
+      - name: Run the AI assistant evaluation in database-only mode (26 questions)
+        working-directory: app/backend
+        run: python scripts/eval_assistant.py
+
+      - name: Set up Node.js 22 (same version as the frontend build stage)
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/frontend/package-lock.json
+
+      - name: Build the React frontend
+        working-directory: app/frontend
+        run: |
+          npm ci
+          npm run build
+
+  # ---------------------------------------------------------------------------------------------
+  # 2. Docker build and container checks (same Dockerfiles as local and production)
+  # ---------------------------------------------------------------------------------------------
+  container-checks:
+    name: Docker build and container checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Validate the Docker Compose file
+        run: docker compose -f docker/docker-compose.yml config --quiet
+
+      - name: Build both images
+        run: |
+          docker build -f docker/backend.Dockerfile -t mandi-backend:ci app/backend
+          docker build -f docker/frontend.Dockerfile -t mandi-frontend:ci .
+
+      - name: Security checks - images run as non-root and contain no secret files
+        run: |
+          for image in mandi-backend:ci mandi-frontend:ci; do
+            user=$(docker inspect -f '{{.Config.User}}' "$image")
+            echo "$image runs as user '$user'"
+            if [ -z "$user" ] || [ "$user" = "root" ] || [ "$user" = "0" ]; then echo "FAIL: $image runs as root"; exit 1; fi
+            found=$(docker run --rm --entrypoint sh "$image" -c 'find /app /usr/share/nginx -name "*.env" -o -name "*.pem" -o -name "*.key" 2>/dev/null' || true)
+            if [ -n "$found" ]; then echo "FAIL: secret-like files in $image: $found"; exit 1; fi
+          done
+
+      - name: Smoke test - start the stack and call it through the gateway
+        run: |
+          docker compose -f docker/docker-compose.yml up -d --wait
+          curl -fsS http://127.0.0.1:8088/api/health | grep -q '"status":"healthy"'
+          curl -fsS http://127.0.0.1:8088/ | grep -q '<div id="root">'
+          curl -fsS http://127.0.0.1:8088/risk | grep -q '<div id="root">'
+          echo "Stack healthy: frontend, deep link and API all answered through the gateway"
+
+      - name: Stop the test stack
+        if: always()
+        run: docker compose -f docker/docker-compose.yml down
+
+  # ---------------------------------------------------------------------------------------------
+  # 3. Push to ECR and deploy to EKS (only for pushes to main, after both checks passed)
+  # ---------------------------------------------------------------------------------------------
+  deploy:
+    name: Push images to ECR and deploy to EKS
+    needs: [test, container-checks]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # allows this job to request the OIDC token for AWS
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Get temporary AWS credentials through OIDC (no stored keys)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push the images, tagged with the commit SHA
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          TAG: ${{ github.sha }}
+        run: |
+          docker build -f docker/backend.Dockerfile -t "$REGISTRY/mandi-backend:$TAG" app/backend
+          docker build -f docker/frontend.Dockerfile -t "$REGISTRY/mandi-frontend:$TAG" .
+          docker push "$REGISTRY/mandi-backend:$TAG"
+          docker push "$REGISTRY/mandi-frontend:$TAG"
+
+      - name: Install kubectl matching the cluster version
+        uses: azure/setup-kubectl@v5
+        with:
+          version: v1.37.3
+
+      - name: Connect kubectl to the EKS cluster
+        run: aws eks update-kubeconfig --name "$EKS_CLUSTER" --region "$AWS_REGION"
+
+      - name: Roll out the new images (rolling update, zero downtime)
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          TAG: ${{ github.sha }}
+        run: |
+          kubectl set image deployment/mandi-backend backend="$REGISTRY/mandi-backend:$TAG" -n "$K8S_NAMESPACE"
+          kubectl set image deployment/mandi-frontend frontend="$REGISTRY/mandi-frontend:$TAG" -n "$K8S_NAMESPACE"
+          kubectl rollout status deployment/mandi-backend -n "$K8S_NAMESPACE" --timeout=300s
+          kubectl rollout status deployment/mandi-frontend -n "$K8S_NAMESPACE" --timeout=300s
+
+      - name: Verify the deployment (public load balancer, or inside the cluster if none exists)
+        run: |
+          kubectl get pods -n "$K8S_NAMESPACE" -o wide
+          host=$(kubectl get ingress mandi-ingress -n "$K8S_NAMESPACE" -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+          if [ -z "$host" ]; then
+            # No public load balancer (e.g. AWS has not enabled load balancers for the account): check the
+            # same Services from inside the cluster through a frontend pod (busybox wget is in the image).
+            echo "No public load balancer address yet - verifying inside the cluster"
+            pod=$(kubectl get pod -n "$K8S_NAMESPACE" -l app.kubernetes.io/name=mandi-frontend -o jsonpath='{.items[0].metadata.name}')
+            kubectl exec -n "$K8S_NAMESPACE" "$pod" -- wget -qO- http://mandi-backend:8000/api/health | grep -q '"status":"healthy"'
+            kubectl exec -n "$K8S_NAMESPACE" "$pod" -- wget -qO- http://mandi-frontend/ | grep -q '<div id="root">'
+            echo "Deployment verified inside the cluster: website and API healthy"; exit 0
+          fi
+          echo "Application URL: http://$host/"
+          for attempt in 1 2 3 4 5 6; do
+            if curl -fsS "http://$host/api/health" | grep -q '"status":"healthy"' && curl -fsS "http://$host/" | grep -q '<div id="root">'; then
+              echo "Deployment verified: website and API healthy"; exit 0
+            fi
+            echo "Not healthy yet (attempt $attempt), retrying in 10 s"; sleep 10
+          done
+          echo "FAIL: application not healthy after rollout"; exit 1

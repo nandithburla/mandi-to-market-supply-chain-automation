@@ -1,0 +1,20 @@
+# =====================================================================================================
+# terraform.tfvars.example: example input values (safe to commit, contains no secrets)
+# -----------------------------------------------------------------------------------------------------
+# HOW TO USE:  cp terraform.tfvars.example terraform.tfvars   then edit terraform.tfvars.
+# terraform.tfvars is git-ignored (it holds your home IP address).
+# Every variable not listed here uses the approved default from variables.tf.
+# =====================================================================================================
+
+# REQUIRED: your current public IP + /32. Find it with:  curl -s https://checkip.amazonaws.com
+# Only this address can SSH to the Nagios server and open the Nagios web UI.
+admin_cidr = "203.0.113.10/32"
+
+# Optional overrides (approved defaults shown):
+# aws_region                 = "eu-north-1"
+# aws_profile                = "mandi"
+# kubernetes_version         = "1.37"
+# node_instance_type         = "c7i-flex.large"   # Free plan: must be Free-Tier-eligible (t3.medium is refused)
+# node_desired_count         = 2
+# nagios_instance_type       = "t3.small"
+# nagios_ssh_public_key_path = "~/.ssh/mandi-nagios.pub"

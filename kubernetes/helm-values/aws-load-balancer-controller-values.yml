@@ -1,0 +1,31 @@
+# =====================================================================================================
+# helm-values/aws-load-balancer-controller-values.yml: AWS Load Balancer Controller chart (D3)
+# -----------------------------------------------------------------------------------------------------
+# WHAT: a controller pod in kube-system that watches Services/Ingresses and creates the matching AWS load
+#       balancers. Here: the NGINX Ingress Controller's LoadBalancer Service -> one Network Load Balancer.
+# WHY:  the supported way to create NLBs on EKS (the legacy in-tree code creates Classic Load Balancers).
+# HOW:  it calls the AWS API with the IAM role mandi-demo-lb-controller-role, delivered by EKS Pod Identity
+#       to the service account named below (terraform/eks.tf, aws_eks_pod_identity_association).
+# INSTALL (chart pinned to 3.7.0; vpcId comes from Terraform so nothing account-specific is hard-coded):
+#   helm repo add eks https://aws.github.io/eks-charts && helm repo update eks
+#   helm install aws-load-balancer-controller eks/aws-load-balancer-controller --version 3.7.0 \
+#     --namespace kube-system -f kubernetes/helm-values/aws-load-balancer-controller-values.yml \
+#     --set vpcId=$(terraform -chdir=terraform output -raw vpc_id)
+# =====================================================================================================
+clusterName: mandi-eks
+region: eu-north-1
+
+# One replica is enough for a demo: if it restarts, existing load balancers keep working; only new
+# changes wait a few seconds.
+replicaCount: 1
+
+serviceAccount:
+  create: true
+  name: aws-load-balancer-controller # must match the Pod Identity association in terraform/eks.tf
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    memory: 256Mi

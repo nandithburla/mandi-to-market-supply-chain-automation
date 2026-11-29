@@ -1,0 +1,25 @@
+# =====================================================================================================
+# frontend-service.yml: a stable internal address for the frontend pods
+# -----------------------------------------------------------------------------------------------------
+# WHAT: Service "mandi-frontend" (ClusterIP, port 80) in front of the nginx pods (port 8080).
+# WHY:  the Ingress needs one stable target; ClusterIP keeps the pods unreachable from the internet
+#       except through the Ingress.
+# HOW:  ingress.yml routes every path except /api to mandi-frontend:80.
+# =====================================================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: mandi-frontend
+  namespace: mandi
+  labels:
+    app.kubernetes.io/name: mandi-frontend
+    app.kubernetes.io/part-of: mandi-to-market
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: mandi-frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http # container port 8080
+      protocol: TCP

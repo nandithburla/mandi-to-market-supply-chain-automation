@@ -1,0 +1,38 @@
+{# =====================================================================================================
+   roles/nagios/templates/nagios-ui.conf.j2 -> /etc/apache2/sites-available/nagios-ui.conf
+   -----------------------------------------------------------------------------------------------------
+   WHAT: the Nagios dashboard on its OWN port 8080: http://<nagios public IP>:8080/
+   WHY:  ports 80/443 are now public (application). Serving Nagios only on 8080 lets the security group
+         restrict the dashboard to the admin IP at the firewall level, plus a password (Basic auth).
+   HOW:  replaces Ubuntu's global nagios4-cgi.conf (which served /nagios4 on EVERY port); that file is
+         disabled by the role. The password file is written from Ansible Vault.
+   ===================================================================================================== #}
+# Managed by Ansible (roles/nagios/templates/nagios-ui.conf.j2) - do not edit on the server.
+Listen {{ nagios_ui_port }}
+
+<VirtualHost *:{{ nagios_ui_port }}>
+    ServerName {{ ansible_host }}
+
+    ScriptAlias /cgi-bin/nagios4 /usr/lib/cgi-bin/nagios4
+    ScriptAlias /nagios4/cgi-bin /usr/lib/cgi-bin/nagios4
+    Alias /nagios4/stylesheets /etc/nagios4/stylesheets
+    Alias /nagios4 /usr/share/nagios4/htdocs
+    # Opening http://<ip>:8080/ goes straight to the dashboard.
+    RedirectMatch ^/$ /nagios4/
+
+    <DirectoryMatch (/usr/share/nagios4/htdocs|/usr/lib/cgi-bin/nagios4|/etc/nagios4/stylesheets)>
+        Options FollowSymLinks
+        DirectoryIndex index.php index.html
+        AllowOverride None
+        AuthName "Nagios - Mandi-to-Market"
+        AuthType Basic
+        AuthUserFile /etc/nagios4/htpasswd.users
+        Require valid-user
+    </DirectoryMatch>
+    <Directory /usr/share/nagios4/htdocs>
+        Options +ExecCGI
+    </Directory>
+
+    ErrorLog ${APACHE_LOG_DIR}/nagios-ui-error.log
+    CustomLog ${APACHE_LOG_DIR}/nagios-ui-access.log combined
+</VirtualHost>

@@ -1,0 +1,89 @@
+# =====================================================================================================
+# frontend-deployment.yml: runs the React website (2 identical pods)
+# -----------------------------------------------------------------------------------------------------
+# WHAT: 2 replicas of the frontend image = unprivileged nginx serving the built React files
+#       (docker/frontend.Dockerfile + docker/frontend-nginx.conf).
+# WHY:  the browser downloads HTML/JS/CSS from here; the JavaScript then calls the relative URL /api/...,
+#       which the Ingress sends to the backend (same domain, so no CORS configuration is needed).
+# HOW:  frontend-service.yml (mandi-frontend:80) points to these pods; ingress.yml routes "/" there.
+# =====================================================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mandi-frontend
+  namespace: mandi
+  labels:
+    app.kubernetes.io/name: mandi-frontend
+    app.kubernetes.io/component: frontend
+    app.kubernetes.io/part-of: mandi-to-market
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mandi-frontend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mandi-frontend
+        app.kubernetes.io/component: frontend
+        app.kubernetes.io/part-of: mandi-to-market
+    spec:
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: mandi-frontend
+      # nginx-unprivileged runs as uid 101 (no root needed because it listens on 8080, not 80).
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: frontend
+          image: 889038136425.dkr.ecr.eu-north-1.amazonaws.com/mandi-frontend:1.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          # /healthz is answered by nginx itself (frontend-nginx.conf): ready = nginx is serving.
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp # nginx writes its pid file and temporary buffers here
+      volumes:
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 32Mi

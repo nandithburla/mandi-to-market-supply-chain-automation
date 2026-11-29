@@ -1,7 +1,7 @@
 # Architecture: Mandi to Market Supply Chain Automation
 
 **Status:** target architecture, approved by the owner 2026-11-27 (with decisions D1 and D2).
-**Nothing in this document has been provisioned yet.**
+**Implementation 2026-11-29:** built as described with D3–D20 decided (docs/DECISIONS.md); provisioning status and evidence: docs/reports/PROJECT_STATUS.md. Deployment steps: docs/DEPLOYMENT.md; viva explanation: docs/VIVA_GUIDE.md.
 It replaces the earlier two-EC2 design (see "Superseded design" at the end).
 Open decisions are tracked in [DECISIONS.md](DECISIONS.md); the step-by-step plan is in [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md).
 
@@ -26,7 +26,7 @@ Open decisions are tracked in [DECISIONS.md](DECISIONS.md); the step-by-step pla
 | **AWS VPC / IAM / EC2** | Network, permissions, compute (EKS worker nodes + Nagios server) | — |
 | **AWS EKS** | Managed Kubernetes control plane (run by AWS) | Running pods itself (worker nodes do) |
 | **Kubernetes / kubectl** | Runs and heals the application pods; `kubectl` is the client | Provisioning AWS resources |
-| **Helm** | Installs third-party charts: NGINX Ingress Controller, Prometheus/Grafana stack, (AWS Load Balancer Controller) | Our own app manifests (plain YAML in `k8s/`) |
+| **Helm** | Installs third-party charts: NGINX Ingress Controller, Prometheus/Grafana stack, (AWS Load Balancer Controller) | Our own app manifests (plain YAML in `kubernetes/`) |
 | **Nginx Ingress Controller** | **F5 NGINX Ingress Controller** (D2, approved; the community `ingress-nginx` is retired). Single entry point in EKS: `/` → frontend, `/api` → backend | — |
 | **Ansible** | Configures the **Nagios EC2 server** from WSL (packages, Nagios, plugins, NRPE, firewall, services) | The EKS control plane or EKS-managed worker nodes; the application |
 | **Nagios Core + Plugins + NRPE** | Infrastructure and service checks with WARNING/CRITICAL alerts | Time-series metrics/dashboards |
@@ -46,7 +46,7 @@ Prometheus/Grafana answer "how is it behaving over time?".
  GitHub (private repo) ──► GitHub Actions ──────┤  (IAM OIDC role, short-lived credentials)
                             test · build · push │
                                                 ▼
- AWS account (region: to be chosen in Phase 2)
+ AWS account 889038136425 (region eu-north-1, Stockholm)
  ┌──────────────────────────────────────── VPC ────────────────────────────────────────┐
  │  Public subnets (2 AZs)                     Private subnets (2 AZs)                 │
  │  ┌───────────────────────────────┐          ┌──────────────────────────────────┐   │
@@ -67,7 +67,7 @@ EKS requires subnets in at least two Availability Zones.
 `Browser → NLB → NGINX Ingress Controller → /api/* → backend Service → FastAPI pod`
 `                                          → /*     → frontend Service → nginx (static React) pod`
 
-### Kubernetes objects (our manifests, `k8s/`)
+### Kubernetes objects (our manifests, `kubernetes/`)
 - Namespace `mandi`
 - `backend` Deployment + ClusterIP Service (port 8000); readiness/liveness probes on `/api/health`;
   non-root user, read-only root filesystem, resource requests/limits
@@ -177,7 +177,7 @@ app/backend/            existing FastAPI app (+ Dockerfile, .dockerignore - Phas
 app/frontend/           existing React app   (+ Dockerfile, nginx.conf, .dockerignore - Phase 6)
 infra/terraform/        VPC, EKS, node group, ECR, IAM (incl. GitHub OIDC), Nagios EC2 - Phase 3
 infra/ansible/          inventory, playbooks, roles for the Nagios server, Ansible Vault - Phase 9-10
-k8s/                    namespace, deployments, services, configmap, ingress (no secrets) - Phase 8
+kubernetes/             namespace, deployments, services, configmap, ingress (no secrets) - Phase 8
 helm/                   values files for NGINX Ingress, AWS LB Controller, kube-prometheus-stack - Phase 8/11
 .github/workflows/      ci-cd.yml, terraform.yml - Phase 12
 docs/                   architecture, plan, decisions, setup, reports

@@ -84,9 +84,11 @@ def limit_of(ents: Entities, default: int = 10) -> int:
 
 
 def period_text(ents: Entities, catalog_min, catalog_max) -> str:
+    """The period actually used, written for people: '1 January 2026 – 8 December 2026 (all data)'."""
+    from agent.entities import fmt_date
     if ents.period_label:
         return ents.period_label
-    return f"{catalog_min.isoformat()} to {catalog_max.isoformat()} (all data)"
+    return f"{fmt_date(catalog_min)} – {fmt_date(catalog_max)} (all data in the database)"
 
 
 def unknown_mandi_result(intent: str, ents: Entities) -> ToolResult:

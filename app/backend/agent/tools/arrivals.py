@@ -20,8 +20,8 @@ def arrivals_ranking(ents: Entities) -> ToolResult:
                  date_col="arrival_date", district_col="district")
     order = "ASC" if ents.order == "asc" else "DESC"
     group_crop = bool(ents.mandis) and not ents.crop
-    sel = "mandi_name AS mandi, state, crop" if group_crop else "mandi_name AS mandi, state"
-    grp = "mandi_name, state, crop" if group_crop else "mandi_name, state"
+    sel = "mandi_name AS mandi, state, district, crop" if group_crop else "mandi_name AS mandi, state, district"
+    grp = "mandi_name, state, district, crop" if group_crop else "mandi_name, state, district"
     rows = query(
         f"SELECT {sel}, ROUND(SUM(quantity_quintal), 2) AS total_arrivals_quintal, COUNT(*) AS records "
         f"FROM {AF} WHERE {w} AND mandi_name IS NOT NULL GROUP BY {grp} "
@@ -43,19 +43,27 @@ def arrivals_ranking(ents: Entities) -> ToolResult:
     }
     if rows:
         res.facts["first_in_ranking"] = rows[0]
+    if len(rows) >= 2:
+        # computed here from the database rows, so an explanation can quote it instead of calculating
+        a, b = rows[0]["total_arrivals_quintal"], rows[1]["total_arrivals_quintal"]
+        res.facts["gap_first_to_second_quintal"] = r2(abs(a - b))
+        if b:
+            res.facts["gap_first_to_second_pct"] = r2(abs(a / b - 1) * 100)
     res.chart_hint = {"type": "bar", "x": "mandi", "y": ["total_arrivals_quintal"], "unit": "qtl"}
     return res
 
 
 def arrivals_comparison(ents: Entities) -> ToolResult:
     cat = get_catalog()
-    by_crop = len(ents.crops) >= 2 and len(ents.states) < 2
-    key = "crop" if by_crop else "state"
+    by_mandi = len(ents.mandis) >= 2                      # "compare wheat arrivals in A and B"
+    by_crop = not by_mandi and len(ents.crops) >= 2 and len(ents.states) < 2
+    key = "mandi" if by_mandi else ("crop" if by_crop else "state")
+    col = "mandi_name" if by_mandi else key
     w, p = where(ents, crop_col="crop", mandi_col="mandi_id", state_col="state", date_col="arrival_date")
     rows = query(
-        f"SELECT {key}, ROUND(SUM(quantity_quintal), 2) AS total_arrivals_quintal, COUNT(*) AS records, "
+        f"SELECT {col} AS {key}, ROUND(SUM(quantity_quintal), 2) AS total_arrivals_quintal, COUNT(*) AS records, "
         f"COUNT(DISTINCT mandi_id) AS mandis, ROUND(AVG(quantity_quintal), 2) AS average_per_arrival_quintal "
-        f"FROM {AF} WHERE {w} AND {key} IS NOT NULL GROUP BY {key} ORDER BY total_arrivals_quintal DESC", p)
+        f"FROM {AF} WHERE {w} AND {col} IS NOT NULL GROUP BY {col} ORDER BY total_arrivals_quintal DESC", p)
     res = ToolResult("arrivals_comparison", rows=rows, filters=ents.to_filters(), empty=not rows)
     res.facts = {"period": period_text(ents, cat.date_min, cat.date_max), "compared_by": key,
                  "groups": len(rows)}
@@ -69,7 +77,7 @@ def arrivals_comparison(ents: Entities) -> ToolResult:
         if second["total_arrivals_quintal"]:
             res.facts["leader_ahead_by_pct"] = r2(
                 (top["total_arrivals_quintal"] / second["total_arrivals_quintal"] - 1) * 100)
-    if not by_crop and query(f"SELECT COUNT(*) c FROM {AF} WHERE state IS NULL")[0]["c"]:
+    if key == "state" and query(f"SELECT COUNT(*) c FROM {AF} WHERE state IS NULL")[0]["c"]:
         res.notes.append("Some mandis have no state recorded in the data and are not included in state totals.")
     res.chart_hint = {"type": "bar", "x": key, "y": ["total_arrivals_quintal"], "unit": "qtl"}
     return res

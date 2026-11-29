@@ -13,11 +13,16 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from agent.catalog import Catalog
-from agent.entities import Entities
+from agent.entities import Entities, apply_coverage
 from agent.llm_client import LLMClient, LLMError
 from agent.prompts import EXPLAINER_SYSTEM, EXPLAINER_USER, PLANNER_SYSTEM, PLANNER_USER
 from agent.tools.base import ToolResult
 from agent.tools.registry import DESCRIPTIONS, TOOLS
+
+# Token budgets include the hidden "reasoning" tokens of reasoning models (all current free OpenRouter
+# models reason first); too small a budget gives an empty answer (LLMError empty_response).
+PLANNER_MAX_TOKENS = 600
+EXPLAINER_MAX_TOKENS = 1200
 
 
 @dataclass
@@ -97,20 +102,26 @@ def plan(question: str, ents: Entities, catalog: Catalog, client: LLMClient) -> 
         date_min=catalog.date_min.isoformat(), date_max=catalog.date_max.isoformat())
     reply = client.complete([{"role": "system", "content": system},
                              {"role": "user", "content": PLANNER_USER.format(question=question, hints=_hints(ents))}],
-                            max_tokens=250)
+                            max_tokens=PLANNER_MAX_TOKENS)
     try:
         return validate_plan(parse_json_object(reply), catalog)
     except (ValueError, TypeError, json.JSONDecodeError) as exc:
         raise LLMError(f"invalid_plan:{type(exc).__name__}") from exc
 
 
-def apply_plan(p: Plan, router_intent: str, ents: Entities, catalog: Catalog) -> tuple[str, Entities]:
+def apply_plan(p: Plan, router_intent: str, ents: Entities, catalog: Catalog,
+               keep_router: bool = False) -> tuple[str, Entities]:
     """Merge the LLM plan into the deterministic entities.
 
     Exact keyword matches win; the LLM fills in what keyword matching missed. If the LLM says
-    'help' but the keywords clearly found a topic, the keyword intent is kept.
+    'help' but the keywords clearly found a topic, or the keywords are certain (keep_router), the
+    keyword intent is kept. A period the LLM adds is checked against the database coverage
+    (never silently moved into the covered years).
     """
-    intent = router_intent if (p.intent == "help" and router_intent != "help") else p.intent
+    if keep_router or p.intent == "help":
+        intent = router_intent          # 'help' from the LLM never replaces the keyword result (incl. 'unsupported')
+    else:
+        intent = p.intent
     if not ents.crops and p.crops:
         ents.crops = p.crops
     if not ents.mandis and p.mandis:
@@ -120,13 +131,12 @@ def apply_plan(p: Plan, router_intent: str, ents: Entities, catalog: Catalog) ->
         ents.states = p.states
     if not ents.warehouse and p.warehouse:
         ents.warehouse = p.warehouse
-    if not ents.date_from and p.month_from:
+    if not ents.date_from and not ents.requested_label and p.month_from:
         y, m = map(int, p.month_from.split("-"))
-        ents.date_from = max(date(y, m, 1), catalog.date_min)
         y2, m2 = map(int, (p.month_to or p.month_from).split("-"))
-        ents.date_to = min(date(y2, m2, calendar.monthrange(y2, m2)[1]), catalog.date_max)
-        ents.period_label = (f"{calendar.month_name[m]} {y}" if (p.month_to in (None, p.month_from))
-                             else f"{calendar.month_name[m]} {y} – {calendar.month_name[m2]} {y2}")
+        label = (f"{calendar.month_name[m]} {y}" if (p.month_to in (None, p.month_from))
+                 else f"{calendar.month_name[m]} {y} – {calendar.month_name[m2]} {y2}")
+        apply_coverage(ents, catalog, date(y, m, 1), date(y2, m2, calendar.monthrange(y2, m2)[1]), label)
     ents.top_n = ents.top_n or p.top_n
     ents.order = ents.order or p.order
     ents.below_msp = ents.below_msp or p.below_msp
@@ -154,4 +164,4 @@ def explain(question: str, result: ToolResult, client: LLMClient) -> str:
         filters=json.dumps(result.filters, ensure_ascii=False, default=str),
         notes=json.dumps(result.notes, ensure_ascii=False))
     return client.complete([{"role": "system", "content": EXPLAINER_SYSTEM},
-                            {"role": "user", "content": user}], max_tokens=400)
+                            {"role": "user", "content": user}], max_tokens=EXPLAINER_MAX_TOKENS)

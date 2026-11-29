@@ -1,0 +1,71 @@
+# =====================================================================================================
+# .github/workflows/terraform-checks.yml: checks the infrastructure code (never changes AWS)
+# -----------------------------------------------------------------------------------------------------
+# WHAT: formatting and validation of terraform/ plus syntax/lint of the Ansible playbook.
+# WHY:  catches mistakes in pull requests before anyone runs plan/apply. Decision D10: CI does NOT run
+#       terraform plan/apply, because the state is local on the owner's laptop (no remote backend
+#       approved) and infrastructure changes need the owner's explicit approval.
+# HOW:  `terraform init -backend=false` downloads the provider only; validate needs no AWS credentials.
+# =====================================================================================================
+name: Infrastructure checks
+
+on:
+  pull_request:
+    paths: ["terraform/**", "ansible/**", "monitoring/nagios/**", ".github/workflows/terraform-checks.yml"]
+  push:
+    branches: [main]
+    paths: ["terraform/**", "ansible/**", "monitoring/nagios/**", ".github/workflows/terraform-checks.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    name: Terraform fmt and validate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Install Terraform (same minor version as WSL)
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.2
+
+      - name: Check formatting (terraform fmt)
+        run: terraform fmt -check -recursive
+
+      - name: Download the provider pinned in .terraform.lock.hcl (no state, no AWS access)
+        run: terraform init -backend=false -input=false
+
+      - name: Validate the configuration
+        run: terraform validate
+
+  ansible:
+    name: Ansible syntax and lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install Ansible and ansible-lint
+        run: pip install ansible ansible-lint
+
+      # ansible.cfg points to a vault password file that only exists on the owner's laptop. A syntax check
+      # never decrypts the vault, so a placeholder file is enough (the real password is never in CI).
+      - name: Syntax check and lint (the vault file is not decrypted)
+        working-directory: ansible
+        run: |
+          mkdir -p ~/.config/mandi && echo "placeholder-not-the-real-password" > ~/.config/mandi/ansible-vault-pass
+          printf '[nagios_servers]\nnagios-server ansible_host=203.0.113.20\n' > inventory.ini
+          ansible-playbook site.yml --syntax-check -i inventory.ini
+          ansible-lint site.yml

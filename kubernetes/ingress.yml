@@ -1,0 +1,50 @@
+# =====================================================================================================
+# ingress.yml: the routing rules at the single public entry point
+# -----------------------------------------------------------------------------------------------------
+# WHAT: tells the F5 NGINX Ingress Controller (D2, installed with Helm into namespace nginx-ingress):
+#         /api ... -> Service mandi-backend:8000  (FastAPI)
+#         /    ... -> Service mandi-frontend:80   (React files)
+# WHY:  ONE public address (the Network Load Balancer DNS name) serves both parts; the backend stays
+#       private (ClusterIP) and is only reachable through these rules. Same origin => no CORS needed.
+# HOW (request path):
+#   browser -> NLB (public subnets) -> NGINX Ingress Controller pods -> this rule -> Service -> pod
+# No host is set: the rule answers on the load balancer DNS name directly (requires
+# controller.allowEmptyIngressHost=true in helm-values/nginx-ingress-values.yml). HTTP only (D15: no domain).
+# =====================================================================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mandi-ingress
+  namespace: mandi
+  labels:
+    app.kubernetes.io/part-of: mandi-to-market
+  annotations:
+    # The AI assistant can need up to ~104 s in the worst case (see configmap.yml). NGINX's default of 60 s
+    # would cut such answers off with a 504, so the read timeout is 120 s (same as docker/gateway-nginx.conf).
+    nginx.org/proxy-read-timeout: "120s"
+    # Hide the NGINX version number in responses and error pages.
+    nginx.org/server-tokens: "False"
+    # F5 NGINX redirects HTTP to HTTPS by default. We have no domain/certificate (D15: HTTP only), so the
+    # redirect would send every visitor to a non-working https:// address. Found during deployment testing.
+    nginx.org/ssl-redirect: "False"
+spec:
+  ingressClassName: nginx # handled by the F5 NGINX Ingress Controller
+  rules:
+    - http:
+        paths:
+          # Longest prefix wins: /api and /api/... go to the backend ...
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: mandi-backend
+                port:
+                  number: 8000
+          # ... everything else (/, /risk, /assets/...) goes to the frontend (React handles deep links).
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mandi-frontend
+                port:
+                  number: 80

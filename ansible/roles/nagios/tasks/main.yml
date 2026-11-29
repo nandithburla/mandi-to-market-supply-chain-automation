@@ -1,0 +1,297 @@
+# =====================================================================================================
+# roles/nagios/tasks/main.yml: step-by-step configuration of the Nagios server
+# -----------------------------------------------------------------------------------------------------
+# This server has TWO jobs (since 2026-11-29, Fallback B in docs/PUBLIC_ACCESS_PLAN.md):
+#   1. Nagios monitoring server   -> dashboard on http://<ip>:8080/ (admin IP only + password)
+#   2. Public HTTPS reverse proxy -> https://<ip-with-dashes>.sslip.io/ -> EKS ingress (NodePort 31218)
+# Order: packages -> Nagios config -> VALIDATE Nagios -> restart -> Apache (dashboard + proxy) ->
+#        VALIDATE Apache -> restart -> Let's Encrypt certificate -> HTTPS on -> VALIDATE -> prove it works.
+# Every task is idempotent: running the playbook again changes nothing unless something drifted.
+# =====================================================================================================
+
+# ---------- 1. Packages ----------
+- name: Install Nagios Core, plugins, NRPE, Apache, node-exporter and Certbot
+  ansible.builtin.apt:
+    name: "{{ nagios_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# ---------- 2. Nagios login (used by the dashboard on port 8080) ----------
+- name: Create the nagiosadmin login (password from Ansible Vault, never printed)
+  community.general.htpasswd:
+    path: /etc/nagios4/htpasswd.users
+    name: "{{ nagios_admin_user }}"
+    password: "{{ nagios_admin_password }}"
+    owner: root
+    group: www-data
+    mode: "0640"
+  no_log: true
+
+- name: Switch on user authentication inside the Nagios CGIs (nagiosadmin sees everything)
+  ansible.builtin.lineinfile:
+    path: "{{ nagios_config_dir }}/cgi.cfg"
+    regexp: "^use_authentication="
+    line: "use_authentication=1"
+  notify: Restart nagios
+
+# ---------- 3. NRPE agent (local checks on this server) ----------
+- name: Define the NRPE commands used by services.cfg (load, root disk, processes)
+  ansible.builtin.copy:
+    dest: /etc/nagios/nrpe.d/mandi.cfg
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # Managed by Ansible. NRPE only listens to 127.0.0.1 (allowed_hosts default), i.e. this Nagios server.
+      command[check_load]=/usr/lib/nagios/plugins/check_load -r -w 0.8,0.7,0.6 -c 1.0,0.9,0.8
+      command[check_root_disk]=/usr/lib/nagios/plugins/check_disk -w 20% -c 10% -p /
+      command[check_total_procs]=/usr/lib/nagios/plugins/check_procs -w 250 -c 400
+  notify: Restart nrpe
+
+# ---------- 4. Project plugin and Nagios object configuration ----------
+- name: Create the folder for project plugins
+  ansible.builtin.file:
+    path: /usr/local/lib/nagios/plugins
+    state: directory
+    mode: "0755"
+
+- name: Install the node-exporter check plugin
+  ansible.builtin.copy:
+    src: "{{ nagios_source_dir }}/check_node_exporter.py"
+    dest: /usr/local/lib/nagios/plugins/check_node_exporter
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Disable Ubuntu's sample localhost checks (replaced by the nagios-server host in mandi-hosts.cfg)
+  ansible.builtin.lineinfile:
+    path: "{{ nagios_config_dir }}/nagios.cfg"
+    regexp: '^#?cfg_file=/etc/nagios4/objects/localhost.cfg'
+    line: "#cfg_file=/etc/nagios4/objects/localhost.cfg"
+  notify: Restart nagios
+
+- name: Install the project commands (monitoring/nagios/commands.cfg)
+  ansible.builtin.copy:
+    src: "{{ nagios_source_dir }}/commands.cfg"
+    dest: "{{ nagios_config_dir }}/conf.d/mandi-commands.cfg"
+    mode: "0644"
+  notify: Restart nagios
+
+- name: Render the hosts from the template (public site, load balancer if any, worker nodes)
+  ansible.builtin.template:
+    src: "{{ nagios_source_dir }}/hosts.cfg.j2"
+    dest: "{{ nagios_config_dir }}/conf.d/mandi-hosts.cfg"
+    mode: "0644"
+  notify: Restart nagios
+
+- name: Render the services from the template
+  ansible.builtin.template:
+    src: "{{ nagios_source_dir }}/services.cfg.j2"
+    dest: "{{ nagios_config_dir }}/conf.d/mandi-services.cfg"
+    mode: "0644"
+  notify: Restart nagios
+
+# ---------- 5. Validate Nagios BEFORE restarting ----------
+# `nagios4 -v` reads the complete configuration and reports errors without touching the running daemon.
+# If it fails, the play stops here and the old (working) Nagios keeps running.
+- name: Validate the complete Nagios configuration
+  ansible.builtin.command: /usr/sbin/nagios4 -v {{ nagios_config_dir }}/nagios.cfg
+  register: nagios_validation
+  changed_when: false
+
+- name: Show the Nagios validation summary
+  ansible.builtin.debug:
+    msg: "{{ nagios_validation.stdout_lines | select('search', 'Total (Warnings|Errors)|Things look okay') | list }}"
+
+- name: Apply the Nagios changes now (run the handlers)
+  ansible.builtin.meta: flush_handlers
+
+# ---------- 6. Apache: dashboard on 8080, public reverse proxy on 80/443 ----------
+- name: Enable the Apache modules (CGI + auth for Nagios; proxy, balancer, rewrite, headers, TLS for the app)
+  community.general.apache2_module:
+    name: "{{ item }}"
+    state: present
+  loop: [cgid, auth_basic, authn_file, authz_user, proxy, proxy_http, proxy_balancer, lbmethod_byrequests,
+         slotmem_shm, rewrite, headers, ssl, socache_shmcb]
+  notify: Restart apache
+
+# Ubuntu's nagios4-cgi.conf publishes /nagios4 on EVERY port. It is replaced by the 8080-only site below,
+# so the dashboard can never appear on the public ports 80/443.
+- name: Disable Ubuntu's global Nagios web configuration
+  ansible.builtin.command: a2disconf nagios4-cgi
+  args:
+    removes: /etc/apache2/conf-enabled/nagios4-cgi.conf
+  notify: Restart apache
+
+- name: Disable Apache's default welcome site (port 80 now belongs to the application)
+  ansible.builtin.command: a2dissite 000-default
+  args:
+    removes: /etc/apache2/sites-enabled/000-default.conf
+  notify: Restart apache
+
+- name: Hide the Apache version in headers and error pages
+  ansible.builtin.lineinfile:
+    path: /etc/apache2/conf-available/security.conf
+    regexp: "^{{ item.key }} "
+    line: "{{ item.key }} {{ item.value }}"
+  loop:
+    - { key: ServerTokens, value: Prod }
+    - { key: ServerSignature, value: "Off" }
+  notify: Restart apache
+
+- name: Nagios dashboard site on port 8080 (roles/nagios/templates/nagios-ui.conf.j2)
+  ansible.builtin.template:
+    src: nagios-ui.conf.j2
+    dest: /etc/apache2/sites-available/nagios-ui.conf
+    mode: "0644"
+  notify: Restart apache
+
+- name: Folder for Let's Encrypt HTTP-01 validation files
+  ansible.builtin.file:
+    path: "{{ acme_webroot }}/.well-known/acme-challenge"
+    state: directory
+    mode: "0755"
+
+- name: Check whether the Let's Encrypt certificate already exists
+  ansible.builtin.stat:
+    path: /etc/letsencrypt/live/{{ public_hostname }}/fullchain.pem
+  register: nagios_certificate_file
+
+- name: Remember whether HTTPS can be switched on
+  ansible.builtin.set_fact:
+    nagios_https_ready: "{{ nagios_certificate_file.stat.exists }}"
+
+- name: Public reverse-proxy site (roles/nagios/templates/mandi-public-proxy.conf.j2)
+  ansible.builtin.template:
+    src: mandi-public-proxy.conf.j2
+    dest: /etc/apache2/sites-available/mandi-public-proxy.conf
+    mode: "0644"
+  notify: Restart apache
+
+- name: Enable the dashboard and the public proxy sites
+  ansible.builtin.command: a2ensite {{ item }}
+  args:
+    creates: /etc/apache2/sites-enabled/{{ item }}.conf
+  loop: [nagios-ui, mandi-public-proxy]
+  notify: Restart apache
+
+# `apache2ctl configtest` checks the complete Apache configuration; a broken file stops the play here
+# and the running Apache keeps its old configuration.
+- name: Validate the complete Apache configuration
+  ansible.builtin.command: apache2ctl configtest
+  changed_when: false
+
+- name: Apply the Apache changes now (run the handlers)
+  ansible.builtin.meta: flush_handlers
+
+# ---------- 7. HTTPS certificate from Let's Encrypt (HTTP-01 validation) ----------
+- name: Pre-check 1 - the hostname resolves to this server's public IP
+  ansible.builtin.command: getent hosts {{ public_hostname }}
+  register: nagios_dns_lookup
+  changed_when: false
+  failed_when: nagios_dns_lookup.stdout.split() | first != ansible_host
+
+- name: Pre-check 2 - place a test file where Let's Encrypt will look
+  ansible.builtin.copy:
+    dest: "{{ acme_webroot }}/.well-known/acme-challenge/ansible-reachability-test"
+    content: "reachable\n"
+    mode: "0644"
+
+- name: Pre-check 2 - fetch it over the internet from the laptop (proves port 80 is publicly reachable)
+  ansible.builtin.uri:
+    url: http://{{ public_hostname }}/.well-known/acme-challenge/ansible-reachability-test
+    return_content: true
+  delegate_to: localhost
+  become: false
+  register: nagios_http01_precheck
+  failed_when: "'reachable' not in nagios_http01_precheck.content"
+
+# --webroot: Let's Encrypt fetches a token from {{ acme_webroot }} over port 80 (the port-80 site above
+# serves that folder). --register-unsafely-without-email: no personal e-mail is sent to Let's Encrypt
+# (renewal is automatic anyway). If validation fails, certbot's exact error is shown and the play stops.
+- name: Request the Let's Encrypt certificate (only when none exists yet)
+  ansible.builtin.command: >-
+    certbot certonly --webroot -w {{ acme_webroot }} -d {{ public_hostname }}
+    --non-interactive --agree-tos --register-unsafely-without-email
+    --deploy-hook "systemctl reload apache2"
+  args:
+    creates: /etc/letsencrypt/live/{{ public_hostname }}/fullchain.pem
+  register: nagios_certbot_request
+
+- name: Show the certbot result
+  ansible.builtin.debug:
+    msg: >-
+      {{ nagios_certbot_request.stdout_lines | default(['certificate already present'])
+         | select('search', 'Successfully|Certificate is saved|expires|skipped|already') | list }}
+
+- name: Check the certificate again
+  ansible.builtin.stat:
+    path: /etc/letsencrypt/live/{{ public_hostname }}/fullchain.pem
+  register: nagios_certificate_file_after
+
+- name: Switch HTTPS on now that the certificate exists
+  ansible.builtin.set_fact:
+    nagios_https_ready: "{{ nagios_certificate_file_after.stat.exists }}"
+
+- name: Re-render the public proxy site with the HTTPS (443) virtual host
+  ansible.builtin.template:
+    src: mandi-public-proxy.conf.j2
+    dest: /etc/apache2/sites-available/mandi-public-proxy.conf
+    mode: "0644"
+  notify: Restart apache
+
+- name: Validate the complete Apache configuration (with HTTPS)
+  ansible.builtin.command: apache2ctl configtest
+  changed_when: false
+
+- name: Apply HTTPS now (run the handlers)
+  ansible.builtin.meta: flush_handlers
+
+# Ubuntu's certbot package installs certbot.timer: it runs twice a day and renews certificates that
+# expire within 30 days; the deploy hook stored above reloads Apache after a renewal.
+- name: Automatic certificate renewal timer is enabled and running
+  ansible.builtin.systemd_service:
+    name: certbot.timer
+    state: started
+    enabled: true
+
+# ---------- 8. Services running and enabled at boot ----------
+- name: Ensure Nagios, Apache, NRPE and node-exporter are running and enabled
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop: [nagios4, apache2, nagios-nrpe-server, prometheus-node-exporter]
+
+# ---------- 9. Prove it works ----------
+- name: Dashboard refuses anonymous access on port 8080 (expects 401)
+  ansible.builtin.uri:
+    url: http://127.0.0.1:{{ nagios_ui_port }}/nagios4/
+    status_code: 401
+
+- name: Dashboard works with the admin login on port 8080 (expects 200)
+  ansible.builtin.uri:
+    url: http://127.0.0.1:{{ nagios_ui_port }}/nagios4/cgi-bin/tac.cgi
+    url_username: "{{ nagios_admin_user }}"
+    url_password: "{{ nagios_admin_password }}"
+    force_basic_auth: true
+    status_code: 200
+  no_log: true
+
+- name: Dashboard is NOT served on the public HTTP port (expects the HTTPS redirect, not Nagios)
+  ansible.builtin.uri:
+    url: http://127.0.0.1/nagios4/
+    follow_redirects: none
+    status_code: 301
+
+- name: Public HTTPS URL answers from the internet with a VALID certificate and a healthy database
+  ansible.builtin.uri:
+    url: https://{{ public_hostname }}/api/health
+    validate_certs: true
+    return_content: true
+  delegate_to: localhost
+  become: false
+  register: nagios_public_health
+  failed_when: "'\"status\":\"healthy\"' not in nagios_public_health.content"
+  when: nagios_https_ready | bool

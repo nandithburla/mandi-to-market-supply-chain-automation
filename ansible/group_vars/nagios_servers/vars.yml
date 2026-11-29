@@ -1,0 +1,53 @@
+# =====================================================================================================
+# group_vars/nagios_servers/vars.yml: non-secret settings for every host in group nagios_servers
+# -----------------------------------------------------------------------------------------------------
+# WHAT: package list and paths used by roles/nagios. Secrets are NOT here; they are in vault.yml
+#       (encrypted with Ansible Vault) and only referenced by name below.
+# =====================================================================================================
+
+# Ubuntu 26.04 packages:
+#   nagios4                   Nagios Core 4 (scheduler + web CGIs) and its Apache integration
+#   monitoring-plugins        standard check programs (check_http, check_ping, check_disk, ...)
+#   nagios-nrpe-server        NRPE agent (runs local checks on request)
+#   nagios-nrpe-plugin        check_nrpe, the Nagios side of NRPE
+#   apache2                   web server for the Nagios UI
+#   prometheus-node-exporter  exposes this server's CPU/memory/disk like the EKS nodes do
+#   python3-passlib           needed by Ansible to write the Apache password file
+#   certbot, python3-certbot-apache   Let's Encrypt client (+ Apache integration) for the HTTPS certificate
+nagios_packages:
+  - nagios4
+  - monitoring-plugins
+  - nagios-nrpe-server
+  - nagios-nrpe-plugin
+  - apache2
+  - prometheus-node-exporter
+  - python3-passlib
+  - certbot
+  - python3-certbot-apache
+
+# ---------- Public HTTPS reverse proxy (Fallback B, docs/PUBLIC_ACCESS_PLAN.md) ----------
+# sslip.io is a public DNS service: "51-20-121-119.sslip.io" always resolves to 51.20.121.119, which gives
+# the server a hostname that Let's Encrypt can issue a certificate for (no domain purchase needed).
+# Built from the server's public IP, so it follows the IP automatically.
+public_hostname: "{{ ansible_host | replace('.', '-') }}.sslip.io"
+# Folder served on port 80 for Let's Encrypt HTTP-01 validation files.
+acme_webroot: /var/www/letsencrypt
+# Nagios dashboard port (security group: admin IP only).
+nagios_ui_port: 8080
+# Fixed NodePort of the NGINX Ingress Controller (kubernetes/helm-values/nginx-ingress-values.yml).
+ingress_http_nodeport: 31218
+
+nagios_config_dir: /etc/nagios4
+nagios_admin_user: nagiosadmin
+# The password itself comes from the encrypted vault file:
+nagios_admin_password: "{{ vault_nagios_admin_password }}"
+
+# Project Nagios configuration (single source: monitoring/nagios/ in the repository).
+nagios_source_dir: "{{ playbook_dir }}/../monitoring/nagios"
+
+# Name of the EKS cluster whose worker nodes are monitored and of the ingress Service (load balancer).
+eks_cluster_name: mandi-eks
+ingress_namespace: nginx-ingress
+ingress_service_name: nginx-ingress-controller
+aws_profile: mandi
+aws_region: eu-north-1

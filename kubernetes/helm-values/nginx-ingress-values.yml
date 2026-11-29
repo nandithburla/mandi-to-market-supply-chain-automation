@@ -1,0 +1,66 @@
+# =====================================================================================================
+# helm-values/nginx-ingress-values.yml: settings for the F5 NGINX Ingress Controller chart (D2)
+# -----------------------------------------------------------------------------------------------------
+# WHAT: the Ingress Controller is a set of NGINX pods that read Ingress objects (kubernetes/ingress.yml)
+#       and turn them into NGINX routing configuration. Its Service of type LoadBalancer makes the AWS
+#       Load Balancer Controller create ONE internet-facing Network Load Balancer in the public subnets.
+# WHY:  F5's maintained controller (the community ingress-nginx project was retired in March 2026).
+# INSTALL (chart pinned to 2.9.1 = controller 5.8.1; after the AWS LB Controller and the monitoring stack,
+#          because the ServiceMonitor below needs the Prometheus CRDs):
+#   helm install nginx-ingress oci://ghcr.io/nginx/charts/nginx-ingress --version 2.9.1 \
+#     --namespace nginx-ingress --create-namespace -f kubernetes/helm-values/nginx-ingress-values.yml
+# =====================================================================================================
+controller:
+  # Two controller pods (spread over both nodes) so the website survives the loss of one node/pod.
+  replicaCount: 2
+
+  ingressClass:
+    name: nginx # ingress.yml uses ingressClassName: nginx
+    create: true
+    setAsDefaultIngress: false
+
+  # Our Ingress has no host name (we use the load balancer's DNS name), which F5 NGINX only accepts
+  # when this is enabled.
+  allowEmptyIngressHost: true
+
+  # Global NGINX settings: do not reveal the NGINX version.
+  config:
+    entries:
+      server-tokens: "False"
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+
+  service:
+    type: LoadBalancer
+    # Local = keep the visitor's real IP address (traffic goes straight to an ingress pod).
+    externalTrafficPolicy: Local
+    # These annotations hand the Service to the AWS Load Balancer Controller (D3):
+    annotations:
+      service.beta.kubernetes.io/aws-load-balancer-type: "external" # use the AWS LB Controller, not the legacy in-tree code
+      service.beta.kubernetes.io/aws-load-balancer-scheme: "internet-facing" # public NLB in the public subnets
+      service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: "ip" # NLB sends traffic directly to pod IPs
+      service.beta.kubernetes.io/aws-load-balancer-name: "mandi-demo-nlb" # readable name in the AWS console
+    httpPort:
+      enable: true
+      port: 80
+      # Fixed NodePort (instead of a random one): the Apache reverse proxy on the Nagios server
+      # (Fallback B while AWS blocks load balancers) sends traffic to <node IP>:31218, and the security
+      # group rule in terraform/security-groups.tf opens exactly this port, only for the Nagios server.
+      nodePort: 31218
+    # No TLS certificate/domain for the demo (D15), so the HTTPS port is not exposed.
+    httpsPort:
+      enable: false
+
+# Expose NGINX metrics (requests, connections) on port 9113 and let Prometheus scrape them.
+prometheus:
+  create: true
+  port: 9113
+  service:
+    create: true
+  serviceMonitor:
+    create: true

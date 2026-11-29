@@ -104,11 +104,15 @@ def test_ranking_instructions(cat):
     ("Which warehouse has the longest transport delay?", "transport"),
     ("Should I sell my wheat now or wait?", "sell_advice"),
     ("Tell me about Kochi APMC", "mandi_profile"),
+    # greetings / "what can you do" are answered by agent/conversation.py before the router runs;
+    # the router itself still labels them "help"
     ("Hello", "help"),
     ("What can you do?", "help"),
     ("kanak arrivals kitni hai?", "arrivals"),
     ("गेहूं का भाव क्या है?", "prices"),
-    ("what is the capital of France", "help"),
+    # changed 2026-11-29 (owner request): questions outside the data are "unsupported" and get an
+    # explanation of the limitation instead of the generic dataset description
+    ("what is the capital of France", "unsupported"),
 ])
 def test_keyword_router(cat, q, intent):
     assert classify(q, ents(q, cat)) == intent

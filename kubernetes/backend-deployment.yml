@@ -1,0 +1,128 @@
+# =====================================================================================================
+# backend-deployment.yml: runs the FastAPI backend (2 identical pods)
+# -----------------------------------------------------------------------------------------------------
+# WHAT: a Deployment keeps 2 replicas of the backend container running, replaces crashed pods and rolls
+#       out new image versions without downtime.
+# WHY 2 replicas: if one pod or one node fails, the API keeps answering. Safe with SQLite because the
+#       database is READ-ONLY and baked into the image (decision D1): no pod ever writes, so the copies
+#       never disagree.
+# HOW:  backend-service.yml gives the pods one stable name (mandi-backend:8000); the Ingress sends
+#       /api/... there. The image comes from ECR (pushed from docker/backend.Dockerfile).
+# Viva map: apiVersion/kind = object type; metadata = name + labels; spec.replicas = how many pods;
+#       spec.selector = which pods belong to this Deployment; spec.template = the pod blueprint.
+# =====================================================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mandi-backend
+  namespace: mandi
+  labels:
+    app.kubernetes.io/name: mandi-backend
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/part-of: mandi-to-market
+spec:
+  replicas: 2
+  # The Deployment manages every pod carrying this label (must match template.metadata.labels).
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mandi-backend
+  # Rolling update: start 1 new pod, wait until it is Ready, then stop 1 old pod => zero downtime.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mandi-backend
+        app.kubernetes.io/component: backend
+        app.kubernetes.io/part-of: mandi-to-market
+    spec:
+      # The backend never talks to the Kubernetes API, so it gets no API token at all.
+      automountServiceAccountToken: false
+      # Prefer putting the 2 replicas on different nodes (a node failure then takes only one).
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: mandi-backend
+      # Pod-level security: same non-root user as the image (uid 10001, docker/backend.Dockerfile).
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault # Linux system-call filter recommended by Kubernetes
+      containers:
+        - name: backend
+          # Image in ECR, tag = release version (immutable). GitHub Actions replaces the tag with the commit SHA.
+          image: 889038136425.dkr.ecr.eu-north-1.amazonaws.com/mandi-backend:1.1.1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000 # uvicorn listens here (CMD in the Dockerfile)
+          # Non-secret settings from configmap.yml.
+          envFrom:
+            - configMapRef:
+                name: mandi-backend-config
+          env:
+            # Optional AI key from the Secret "mandi-openrouter". optional: true => if the Secret does not
+            # exist, the pod still starts and the assistant answers in database-only mode.
+            - name: OPENROUTER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: mandi-openrouter
+                  key: OPENROUTER_API_KEY
+                  optional: true
+          # Container-level security (required by the "restricted" namespace policy).
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true # nothing in the image can be modified, including the database
+            capabilities:
+              drop: ["ALL"]
+          # Scheduling and safety limits. Measured: ~285 MB RAM when running locally.
+          resources:
+            requests:
+              cpu: 100m
+              memory: 320Mi
+            limits:
+              cpu: 500m
+              memory: 640Mi
+          # startupProbe: gives the app up to 60 s to start before the other probes begin.
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          # readinessProbe: decides if the pod receives traffic. /api/health always answers HTTP 200, so we
+          # check the BODY for "status":"healthy" (the database part), exactly like the Docker HEALTHCHECK.
+          # A pod whose database cannot be read is removed from the Service until it recovers.
+          readinessProbe:
+            exec:
+              command:
+                - python
+                - -c
+                - "import urllib.request,sys; b=urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4).read(); sys.exit(0 if b'\"status\":\"healthy\"' in b else 1)"
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          # livenessProbe: decides if the process is stuck; after 3 failures Kubernetes restarts the container.
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp # the only writable place (Python temp files); like tmpfs in docker-compose.yml
+      volumes:
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 64Mi

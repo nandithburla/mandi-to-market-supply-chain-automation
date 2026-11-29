@@ -1,0 +1,26 @@
+# =====================================================================================================
+# backend-service.yml: a stable internal address for the backend pods
+# -----------------------------------------------------------------------------------------------------
+# WHAT: Service "mandi-backend" (type ClusterIP) = one fixed virtual IP + DNS name
+#       (mandi-backend.mandi.svc.cluster.local:8000) that load-balances over all READY backend pods.
+# WHY:  pods come and go with new IPs; the Service name never changes. ClusterIP means it is reachable
+#       ONLY inside the cluster: the backend is never exposed directly to the internet.
+# HOW:  selector matches the pod label from backend-deployment.yml; ingress.yml routes /api here.
+# =====================================================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: mandi-backend
+  namespace: mandi
+  labels:
+    app.kubernetes.io/name: mandi-backend
+    app.kubernetes.io/part-of: mandi-to-market
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: mandi-backend
+  ports:
+    - name: http
+      port: 8000 # port other pods use
+      targetPort: http # named container port 8000 in the Deployment
+      protocol: TCP

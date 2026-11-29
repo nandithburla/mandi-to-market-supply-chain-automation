@@ -66,9 +66,11 @@ export const api = {
   getWeather: () => fetchJson(`${API_BASE}/weather`),
   getRisk: (crop) => fetchJson(`${API_BASE}/risk${buildQueryString({ crop })}`),
   getTransport: () => fetchJson(`${API_BASE}/transport`),
-  queryAgent: (query) =>
+  // history = the user's previous questions in this chat (oldest first, max 6) so follow-ups such as
+  // "what about rice?" keep the earlier topic. Only questions are sent, never answers or other data.
+  queryAgent: (query, history = []) =>
     fetchJson(`${API_BASE}/agent/query`, {
       method: "POST",
-      body: JSON.stringify({ query }),
+      body: JSON.stringify({ query, history: history.slice(-6) }),
     }),
 };

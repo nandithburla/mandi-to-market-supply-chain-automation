@@ -88,7 +88,9 @@ export function AssistantPage() {
     setIsLoading(true);
 
     try {
-      const response = await api.queryAgent(textToSend);
+      // previous user questions of this chat (context for follow-up questions)
+      const history = messages.filter((m) => m.sender === "user").map((m) => m.text).slice(-6);
+      const response = await api.queryAgent(textToSend, history);
 
       setMessages((prev) => [
         ...prev,
@@ -385,7 +387,7 @@ export function AssistantPage() {
                         {msg.source === "llm" ? "AI" : "Database"}
                       </span>
                     )}
-                    {msg.intent && msg.intent !== "greeting" && (
+                    {msg.intent && !["greeting", "conversation"].includes(msg.intent) && (
                       <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 uppercase font-mono text-[10px]">
                         {msg.intent.replace(/_/g, " ")}
                       </span>

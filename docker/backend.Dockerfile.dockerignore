@@ -1,0 +1,36 @@
+# =============================================================================
+# Files Docker must NOT send into the backend build (build context: app/backend)
+# -----------------------------------------------------------------------------
+# Docker automatically uses this file because it sits next to
+# docker/backend.Dockerfile and is named "<Dockerfile name>.dockerignore".
+# Why: smaller/faster builds, and secrets or local junk can never end up in the image.
+# =============================================================================
+
+# Development-only folders: not needed by the running API
+tests/
+scripts/
+sql/
+run_server.py
+requirements-dev.txt
+
+# Raw source data (6 MB): only used to REBUILD the database, not to serve it
+data/raw/
+data/external/
+
+# Python caches and virtual environments from local runs
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Secrets must never be copied into an image (the OpenRouter key is injected at run time)
+.env
+*.env
+*.pem
+*.key
+
+# Pipeline by-products that may exist locally next to the database
+data/processed/*.csv
+data/processed/*.json
+data/processed/*.bak

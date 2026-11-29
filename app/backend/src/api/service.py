@@ -717,8 +717,8 @@ class MarketService:
             "routes": routes,
         }
 
-    def process_ai_query(self, query: str) -> Dict[str, Any]:
-        """Directly delegates to the existing custom Python agent."""
-        return ask_agent(query)
+    def process_ai_query(self, query: str, history: list | None = None) -> Dict[str, Any]:
+        """Directly delegates to the existing custom Python agent (history = previous questions, optional)."""
+        return ask_agent(query, history)
 
 market_service = MarketService()

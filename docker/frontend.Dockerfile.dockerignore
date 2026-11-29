@@ -1,0 +1,36 @@
+# =============================================================================
+# What Docker may send into the frontend build (build context: REPOSITORY ROOT)
+# -----------------------------------------------------------------------------
+# Docker automatically uses this file because it sits next to
+# docker/frontend.Dockerfile and is named "<Dockerfile name>.dockerignore".
+#
+# The build context is the whole repository (the build needs app/frontend AND
+# docker/frontend-nginx.conf), so this file works as an ALLOW-LIST:
+#   1. ignore everything ...
+#   2. ... then allow back only the files the frontend build needs.
+# Result: the backend, database, docs, Git history and any secrets can never be
+# sent to Docker or end up in the frontend image.
+# =============================================================================
+
+# 1. Ignore everything by default
+*
+
+# 2. Allow the React project and the NGINX settings file
+!app/frontend/
+!docker/frontend-nginx.conf
+
+# 3. Inside the React project, still ignore what must not be copied:
+#    node_modules - the laptop's installed packages (~150 MB); the image runs its
+#                   own clean "npm ci"
+#    dist         - an old local build; the image always builds a fresh one
+#    caches, logs, secrets and editor files
+app/frontend/node_modules/
+app/frontend/dist/
+app/frontend/.vite/
+app/frontend/**/*.log
+app/frontend/.env
+app/frontend/.env.*
+app/frontend/**/*.pem
+app/frontend/**/*.key
+app/frontend/.vscode/
+app/frontend/.idea/

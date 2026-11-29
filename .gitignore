@@ -19,7 +19,8 @@ app/frontend/dist/
 *.key
 id_rsa*
 id_ed25519*
-infra/ansible/group_vars/all/vault.yml.decrypted
+# a decrypted copy of the Ansible Vault file must never be committed (the encrypted vault.yml may be)
+ansible/group_vars/nagios_servers/vault.yml.decrypted
 
 # ---------- Terraform ----------
 .terraform/
@@ -43,7 +44,9 @@ openrouter*.key
 openrouter*.txt
 
 # ---------- Ansible ----------
-infra/ansible/inventory/hosts.ini
+# real inventory holds the current server IP and changes every deployment; only
+# ansible/inventory.example.ini is committed (folder structure decision D21)
+ansible/inventory.ini
 *.retry
 
 # ---------- Generated reports / scratch ----------

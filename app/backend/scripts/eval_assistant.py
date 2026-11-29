@@ -51,7 +51,15 @@ CASES = [
     ("Transit time to the north warehouse", "transport", {"warehouse": "WH-North"}),
     ("Tell me about Kochi APMC", "mandi_profile", {"mandis": ["Kochi APMC"]}),
     ("What is the price of rice in Delhi Mandi?", "prices", {"crops": ["Rice"]}),
-    ("Hello", "help", {}),
+    ("Hello", "conversation", {}),                      # small talk: no database tool (2026-11-29)
+    ("Thank you", "conversation", {}),
+    ("Which mandi has the highest turnover?", "turnover", {}),
+    ("Which mandi had the highest turnover in 2025?", "out_of_range", {}),
+    ("Which crops are available in the database?", "crop_list", {}),
+    ("Which crops belong to the Rabi season?", "season", {}),
+    ("What is the latest date available in your database?", "data_coverage", {}),
+    ("Compare wheat arrivals between two mandis", "clarify", {"crops": ["Wheat"]}),
+    ("Who won the cricket world cup?", "unsupported", {}),
 ]
 
 
@@ -91,7 +99,7 @@ def main() -> int:
 
     print(f"{'OK':4} {'expected':20} {'got':20} {'source':9} {'ms':>6}  question")
     for ok, q, exp, got, src, ms, notice in rows:
-        print(f"{'PASS' if ok else 'FAIL':4} {exp:20} {got:20} {src:9} {ms:6.0f}  {q}"
+        print(f"{'PASS' if ok else 'FAIL':4} {exp:20} {got:20} {str(src):9} {ms:6.0f}  {q}"
               + (f"\n      notice: {notice}" if notice else ""))
     print(f"\nIntent + filter accuracy: {passed}/{len(CASES)}")
     if args.llm:
