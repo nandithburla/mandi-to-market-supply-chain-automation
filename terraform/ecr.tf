@@ -4,7 +4,7 @@
 # WHAT: two private repositories, mandi-frontend and mandi-backend (approved names).
 # WHY:  EKS nodes pull images from here inside AWS (fast, private, IAM-controlled). Docker Hub would make
 #       the images public or need registry passwords.
-# HOW:  images are built from docker/*.Dockerfile, tagged with the git commit (e.g. mandi-backend:8b8b8b7),
+# HOW:  images are built from docker/*.Dockerfile, tagged with the git commit (e.g. mandi-backend:bee722e),
 #       pushed from WSL (first deployment) or by GitHub Actions; the Deployments in kubernetes/ reference them.
 # Cost: $0.10 per GB-month of storage (our two images are < 0.5 GB compressed).
 # =====================================================================================================
@@ -13,7 +13,7 @@ resource "aws_ecr_repository" "app" {
   for_each = toset(local.ecr_repositories)
   name     = each.value
 
-  # IMMUTABLE: a tag such as :8b8b8b7 can never be overwritten, so every running pod can be traced to
+  # IMMUTABLE: a tag such as :bee722e can never be overwritten, so every running pod can be traced to
   # exactly one commit, and a rollback really returns to the old image.
   image_tag_mutability = "IMMUTABLE"
 

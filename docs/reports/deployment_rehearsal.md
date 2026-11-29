@@ -5,7 +5,7 @@
 > deploy the application. The results below remain valid evidence that the pinned runtime installs cleanly on
 > Python 3.14 and that the backend works as a non-root user with a read-only database; the same hardening is
 > planned for the container (non-root, read-only root filesystem, health probes on `/api/health`).
-> The rehearsal was re-run on commit `c18a86a` (after Rule A) with 26/26 checks, adding SQLite write
+> The rehearsal was re-run on commit `4e70d04` (after Rule A) with 26/26 checks, adding SQLite write
 > attempts and the market-value label; see `PROJECT_STATUS.md` §5.
 
 **Date:** 2026-11-25 · **Where:** WSL Ubuntu 26.04 LTS with systemd as PID 1 (same release as the planned EC2 image)

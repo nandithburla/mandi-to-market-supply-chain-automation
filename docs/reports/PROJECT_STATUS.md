@@ -19,7 +19,7 @@ Evidence for every line: `docs/TESTING.md` §4.
 | Nagios (Ansible) | **PASS** | **http://51.20.121.119:8080/** (your IP only, user `nagiosadmin`, password in Ansible Vault); 4 hosts UP, 19/19 services OK incl. 6 public HTTPS checks + certificate expiry |
 | AI assistant (improved) | **PASS** | conversational, date-coverage aware, new turnover/season/crop/coverage tools; 198 tests + eval 34/34; OpenRouter key live via Secret `mandi-openrouter` (model ERNIE 5.5 Flash free, 50 calls/day), database fallback verified; backend 1.1.1 / frontend 1.1.0 |
 | Prometheus + Grafana | **PASS** | 21/21 targets up, real data, dashboard `mandi-overview`, real alert fired and resolved; access via `kubectl port-forward` |
-| GitHub Actions | **PASS** | pushed (`61b004e`, `1068b15`); CI/CD run #2 fully successful: tests, Docker checks, OIDC → ECR push → EKS rollout → verified; infrastructure checks pass (docs/TESTING.md §7) |
+| GitHub Actions | **PASS** | pushed (`72ada04`, `5fc7561`); CI/CD run #2 fully successful: tests, Docker checks, OIDC → ECR push → EKS rollout → verified; infrastructure checks pass (docs/TESTING.md §7) |
 | ~~GitHub Actions (old row)~~ | superseded | `ci-cd.yml` + `terraform-checks.yml` written and validated locally (YAML parses, Ansible CI step simulated, fallback verify commands tested on the cluster); the OIDC deploy role exists in AWS. Not executed because nothing is committed/pushed: the commit was refused by a local tool permission check, so the owner must commit and push (all 58 changes are staged) and set repo variable `AWS_DEPLOY_ROLE_ARN` |
 
 **Running now and billed per hour** (≈ $0.38/h ≈ $9.1/day while the NLB is blocked; ≈ $0.41/h with it):
@@ -37,7 +37,7 @@ EBS 60 GB $0.007, ECR storage ≈ $0. Free plan credits: $100 (balance shown in 
 
 ---
 
-**Audit date/time:** 2026-11-29 01:10–01:20 IST (2026-11-28 19:40–19:50 UTC) · **Audited commit:** `8b8b8b7`
+**Audit date/time:** 2026-11-29 01:10–01:20 IST (2026-11-28 19:40–19:50 UTC) · **Audited commit:** `bee722e`
 · **Branch:** `main` (local only) · **Previous version of this report:** 2026-11-26, backed up outside the
 repository at `~/work/audit-backups/2026-11-29/PROJECT_STATUS.md.bak`.
 
@@ -51,7 +51,7 @@ repository at `~/work/audit-backups/2026-11-29/PROJECT_STATUS.md.bak`.
 >   - `mandi-frontend:local` (multi-stage Node 22 → nginx-unprivileged 1.30.6, uid 101, 91 MB): 21/21.
 >   - `docker/docker-compose.yml` + `docker/gateway-nginx.conf` (local Ingress stand-in, only `127.0.0.1:8088`
 >     published): 42/42 + browser check; configuration audit 47/47; gateway timeout corrected to 120 s; re-test 22/22.
-> - **Nothing committed:** `docker/` untracked + doc edits uncommitted (HEAD `8b8b8b7`, 11 commits, nothing pushed).
+> - **Nothing committed:** `docker/` untracked + doc edits uncommitted (HEAD `bee722e`, 11 commits, nothing pushed).
 > - **Next:** Phase 3 (Terraform code, local `init`/`fmt`/`validate` only), waiting for the owner's approval.
 >   AWS (Phases 2, 4, 5, …) remains blocked by the account suspension.
 > The audit findings below describe the state on 2026-11-29 *before* Docker was installed.
@@ -76,7 +76,7 @@ Phase 1 is waiting on decision D12 (Docker). All AWS work is blocked by the prev
 | Item | Value |
 |---|---|
 | Local path | `~/projects/mandi-to-market-supply-chain-automation` (WSL Ubuntu) |
-| Branch / HEAD | `main` / `8b8b8b7f8316ebc81d9334278fc4a6c4ac529ae8` |
+| Branch / HEAD | `main` / `bee722e77e44443f445fdce77f2ab772b76acbc0` |
 | Latest commit | 2026-11-27 15:04 UTC "Record approved architecture, D1 and D2; Phase 1: kubectl and Helm installed" |
 | Local commits | 11, all authored and committed by Nandith Burla <nandithburla8341@gmail.com>; `git fsck` OK |
 | Working tree (before this audit's two doc edits) | clean; ignored only: `app/frontend/dist/`, `app/frontend/node_modules/` |
@@ -132,7 +132,7 @@ WSL Ubuntu 26.04 LTS (kernel 6.6.87.2-microsoft-standard-WSL2), systemd enabled.
 | Raw data checksums | 6/6 OK |
 | Database rebuild + validation | **11/11 must-match checks PASS**; rebuilt DB **byte-identical** to the committed DB; regenerated report identical to `database_validation.md` except the timestamp (generated outside the repo in `~/work/audit/`) |
 | Frontend build | OK; warning: main JS chunk 786.6 kB (> 500 kB advisory) |
-| Deployment rehearsal (systemd) | **[R] 26/26 on `c18a86a` (2026-11-25).** Not re-run: it creates a system user, a systemd unit and a venv, which this audit's no-install rule excludes. `app/` is unchanged since `c18a86a` (0 files), so the result still applies to the current code |
+| Deployment rehearsal (systemd) | **[R] 26/26 on `4e70d04` (2026-11-25).** Not re-run: it creates a system user, a systemd unit and a venv, which this audit's no-install rule excludes. `app/` is unchanged since `4e70d04` (0 files), so the result still applies to the current code |
 
 ## 6. Docker status
 

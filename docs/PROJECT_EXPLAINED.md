@@ -19,7 +19,7 @@ DEVOPS 3 / INT 333 · Owner: Nandith Burla · Live: https://51-20-121-119.sslip.
 | Documentation + viva guides + D:\ copy | ✅ complete |
 | **GitHub Actions CI/CD** | ✅ pushed; pipeline run fully successful (tests → Docker checks → OIDC → ECR → EKS rollout → verified); the live pods run the CI-built images |
 | **AWS Network Load Balancer** | ✅ AWS lifted the restriction; the NLB was created automatically: http://mandi-demo-nlb-624022b6948dd85c.elb.eu-north-1.amazonaws.com/ (HTTP). The HTTPS URL via the reverse proxy stays |
-| **Git** | ✅ committed and pushed to the private GitHub repository (`61b004e`, `1068b15`, docs) |
+| **Git** | ✅ committed and pushed to GitHub (`72ada04`, `5fc7561`, docs) |
 | Known small issue (N1) | the dashboard Weather page sums rainfall over sensors (correlation 0.61) while the assistant uses per-reading rainfall (−0.03); both are real calculations, different method |
 
 So: **the project is complete: built, deployed, monitored, automated with CI/CD, tested and documented.**

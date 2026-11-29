@@ -4,7 +4,7 @@ Plan approved by the owner 2026-11-27 for the EKS architecture ([ARCHITECTURE.md
 the dependency-based ordering. Decisions D1 and D2 approved; all other decisions remain open.
 Approval gates are marked **⛔ APPROVAL**. Open decisions (D3…D20) are in [DECISIONS.md](DECISIONS.md).
 
-**Status verified by audit 2026-11-29 01:20 IST** (commit `8b8b8b7`; full evidence in
+**Status verified by audit 2026-11-29 01:20 IST** (commit `bee722e`; full evidence in
 [reports/PROJECT_STATUS.md](reports/PROJECT_STATUS.md)). **Update 2026-11-29 (later): D12 approved; Docker Engine
 installed and verified → Phase 1 COMPLETE.**
 **Update 2026-11-29 (end of day): Phase 6a COMPLETE: backend image, frontend image and Docker Compose stack
@@ -54,7 +54,7 @@ Statuses used: COMPLETE · IN PROGRESS · READY TO START · BLOCKED · NOT START
 Previously numbered "Phases 1–6B". GitHub account verified, private repo created (empty), original repo inspected
 read-only, app imported, Streamlit/Plotly removed, crop names corrected, DB rebuilt and validated, AI assistant
 rebuilt, risk bands fixed, market value Rule A, React built locally, systemd deployment rehearsal (26/26 on
-`c18a86a`), git history secret scan clean.
+`4e70d04`), git history secret scan clean.
 **Re-verified 2026-11-29:** 162/162 tests, 26/26 assistant evaluation, 11/11 database checks with a byte-identical
 rebuild, `verify_api.py` 9/9, all endpoints 200, browser check without console errors.
 Known limitations carried forward: market value covers 9.08 % of arrival quantity (labelled); real OpenRouter key

@@ -17,7 +17,7 @@ export PYTHONDONTWRITEBYTECODE=1
 
 rm -rf "$WORK" && mkdir -p "$WORK"
 
-ORIGINAL_CODE=8eb20db   # pipeline code identical to the original repository (before any fixes)
+ORIGINAL_CODE=6e0d424   # pipeline code identical to the original repository (before any fixes)
 
 build() {  # $1 = name, $2 = "original" or "current" pipeline code, $3 = config.py to use
   local dir="$WORK/$1"
