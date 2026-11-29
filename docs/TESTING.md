@@ -136,3 +136,16 @@ Known limits: the free OpenRouter tier allows 50 AI calls per day (1,000 after a
 when it is used up or the model fails, the assistant automatically answers from the database (a notice is shown).
 The number check guarantees every figure exists in the database results; it cannot fully guarantee that the AI
 attributes each figure correctly, which is why the exact database answer is always available as the fallback.
+
+## 7. GitHub Actions CI/CD, 2026-11-29
+
+| Run | Commit | Result |
+|---|---|---|
+| Infrastructure checks #1 | `61b004e` | **success** (Terraform fmt/validate, Ansible syntax/lint) |
+| CI/CD #1 | `61b004e` | tests ✅, container checks ✅, deploy ❌ at "Get temporary AWS credentials through OIDC": `Not authorized to perform sts:AssumeRoleWithWebIdentity` (immutable OIDC subject, see DECISIONS) |
+| Infrastructure checks #2 | `1068b15` | **success** |
+| CI/CD #2 | `1068b15` | **success**: backend tests + frontend build ✅, Docker build + security checks + Compose smoke test ✅, OIDC login → ECR push → rolling update on EKS → "Deployment verified: website and API healthy" through the NLB ✅ |
+
+After the run the pods run the CI-built images `mandi-backend:1068b15…` and `mandi-frontend:1068b15…`.
+Load balancer: `http://mandi-demo-nlb-624022b6948dd85c.elb.eu-north-1.amazonaws.com/` → 200, `/api/health` database healthy; the HTTPS URL https://51-20-121-119.sslip.io/ → 200.
+Nagios after re-running Ansible: **5 hosts UP, 23/23 services OK** (4 new checks through the NLB).

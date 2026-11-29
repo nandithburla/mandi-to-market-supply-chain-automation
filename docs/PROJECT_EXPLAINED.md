@@ -17,12 +17,12 @@ DEVOPS 3 / INT 333 · Owner: Nandith Burla · Live: https://51-20-121-119.sslip.
 | Prometheus + Grafana | ✅ 21/21 targets up, dashboard, real alert tested |
 | AI assistant with OpenRouter LLM | ✅ live (free model, 50 calls/day, database fallback) |
 | Documentation + viva guides + D:\ copy | ✅ complete |
-| **GitHub Actions CI/CD** | ⚠️ **written and validated, but never run**: it runs only after the code is committed and pushed to GitHub and the repository variable `AWS_DEPLOY_ROLE_ARN` is set |
-| **AWS Network Load Balancer** | ⚠️ **blocked by AWS** for this new account ("does not support creating load balancers"); replaced by the HTTPS reverse proxy; appears automatically if AWS Support lifts it |
-| **Git** | ⚠️ none of the DevOps work is committed yet (last commit `8b8b8b7`); a verified copy exists on `D:\Mandi to market` |
+| **GitHub Actions CI/CD** | ✅ pushed; pipeline run fully successful (tests → Docker checks → OIDC → ECR → EKS rollout → verified); the live pods run the CI-built images |
+| **AWS Network Load Balancer** | ✅ AWS lifted the restriction; the NLB was created automatically: http://mandi-demo-nlb-624022b6948dd85c.elb.eu-north-1.amazonaws.com/ (HTTP). The HTTPS URL via the reverse proxy stays |
+| **Git** | ✅ committed and pushed to the private GitHub repository (`61b004e`, `1068b15`, docs) |
 | Known small issue (N1) | the dashboard Weather page sums rainfall over sensors (correlation 0.61) while the assistant uses per-reading rainfall (−0.03); both are real calculations, different method |
 
-So: **everything is built, deployed and tested except running the CI/CD pipeline, which needs one commit + push from you.**
+So: **the project is complete: built, deployed, monitored, automated with CI/CD, tested and documented.**
 
 ---
 
@@ -343,7 +343,7 @@ $0.03, disks ~$0.01. Paid from the $100 AWS Free-plan credits. After the evaluat
 
 | What | Where |
 |---|---|
-| Live app | https://51-20-121-119.sslip.io/ |
+| Live app | https://51-20-121-119.sslip.io/ (HTTPS) and http://mandi-demo-nlb-624022b6948dd85c.elb.eu-north-1.amazonaws.com/ (AWS load balancer, HTTP) |
 | Nagios | http://51.20.121.119:8080/ (user `nagiosadmin`; password: `ansible-vault view ansible/group_vars/nagios_servers/vault.yml`) |
 | Grafana / Prometheus | `kubectl port-forward` (docs/DEPLOYMENT.md §7) → http://localhost:3000 / http://localhost:9090 |
 | Code on Windows | `D:\Mandi to market` (open with `code "D:\Mandi to market"`) |
