@@ -112,8 +112,11 @@ resource "aws_iam_role" "github_actions_deploy" {
         StringEquals = {
           # the token must be meant for AWS STS ...
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          # ... and come from THIS repository's main branch only (forks and other branches are refused)
-          "token.actions.githubusercontent.com:sub" = "repo:${var.github_repository}:ref:refs/heads/${var.github_deploy_branch}"
+          # ... and come from THIS repository's main branch only (forks and other branches are refused).
+          # Immutable-subject format: owner@ownerID/repo@repoID (see variables.tf github_owner_id).
+          "token.actions.githubusercontent.com:sub" = format("repo:%s@%s/%s@%s:ref:refs/heads/%s",
+            split("/", var.github_repository)[0], var.github_owner_id,
+          split("/", var.github_repository)[1], var.github_repository_id, var.github_deploy_branch)
         }
       }
     }]

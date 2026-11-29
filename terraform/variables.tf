@@ -137,3 +137,20 @@ variable "github_deploy_branch" {
   type        = string
   default     = "main"
 }
+
+# GitHub sends this repository's OIDC identity in the "immutable subject" format, which includes the
+# numeric owner and repository IDs (seen in CloudTrail on 2026-11-29):
+#   repo:nandithburla@150075721/mandi-to-market-supply-chain-automation@1472211529:ref:refs/heads/main
+# IDs never change, so a deleted-and-recreated repository with the same name cannot use the role.
+# Read them with: gh api repos/<owner>/<repo>/actions/oidc/customization/sub
+variable "github_owner_id" {
+  description = "Numeric GitHub account ID of the repository owner (part of the OIDC subject)."
+  type        = string
+  default     = "150075721"
+}
+
+variable "github_repository_id" {
+  description = "Numeric GitHub repository ID (part of the OIDC subject)."
+  type        = string
+  default     = "1472211529"
+}
