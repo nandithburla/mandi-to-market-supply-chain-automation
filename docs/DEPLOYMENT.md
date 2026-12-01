@@ -119,9 +119,10 @@ If the Nagios instance is stopped/started its public IP (and therefore the URL) 
 ## 7. Grafana / Prometheus (not public, D9)
 
 ```bash
-kubectl port-forward -n monitoring svc/monitoring-grafana 3000:80          # http://localhost:3000
+# Local ports 3001/9091 (not 3000/9090) so this project never clashes with another project's Grafana/Prometheus on the same PC: http://localhost:3000 shows whichever program holds port 3000.
+kubectl port-forward -n monitoring svc/monitoring-grafana 3001:80          # http://localhost:3001
 kubectl get secret grafana-admin -n monitoring -o jsonpath='{.data.admin-password}' | base64 -d; echo
-kubectl port-forward -n monitoring svc/monitoring-kube-prometheus-prometheus 9090:9090   # http://localhost:9090/targets
+kubectl port-forward -n monitoring svc/monitoring-kube-prometheus-prometheus 9091:9090   # http://localhost:9091/targets
 ```
 
 ## 8. CI/CD (GitHub Actions)

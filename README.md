@@ -426,7 +426,7 @@ flowchart LR
 | Answers | "Is it up **right now**?" | "How is it behaving **over time**?" |
 | Checks / metrics | HTTPS pages, API health (database readable), TLS certificate expiry, HTTP→HTTPS redirect, load balancer, CPU / memory / disk of every node, ingress port per node, Nagios server via NRPE (**5 hosts, 23 checks**) | pod and node CPU, memory, disk, restarts, ready replicas, requests per second (**21 scrape targets**) |
 | Alerts | OK / WARNING / CRITICAL states | `MandiBackendDown`, `MandiFrontendDown`, replicas unavailable, frequent restarts |
-| Access | `http://<nagios-ip>:8080/` from the admin IP only (password in Ansible Vault) | `kubectl port-forward` → Grafana `localhost:3000`, Prometheus `localhost:9090` |
+| Access | `http://<nagios-ip>:8080/` from the admin IP only (password in Ansible Vault) | `kubectl port-forward` → Grafana `localhost:3001`, Prometheus `localhost:9091` |
 | Configured by | Ansible ([`ansible/`](ansible/), [`monitoring/nagios/`](monitoring/nagios/)) | Helm ([`monitoring/prometheus/`](monitoring/prometheus/), [`monitoring/grafana/`](monitoring/grafana/)) |
 
 ---

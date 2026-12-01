@@ -280,7 +280,7 @@ and only ports 80 (redirect) and 443 are public. Trade-off: that EC2 is a single
 | How | active checks every 1–5 min → OK/WARNING/CRITICAL | scrapes metrics every 30 s, stores 4 days |
 | Examples | HTTPS home page, `/api/health` healthy, certificate expiry, node CPU/memory/disk, NodePort per node | pod CPU/memory, restarts, requests/s, node usage |
 | Alerts | web UI states | `MandiBackendDown`, `MandiFrontendDown`, replicas unavailable, restarts (tested: fired and cleared) |
-| Access | http://51.20.121.119:8080/ (your IP + password) | `kubectl port-forward` → http://localhost:3000 (Grafana), :9090 (Prometheus) |
+| Access | http://51.20.121.119:8080/ (your IP + password) | `kubectl port-forward` → http://localhost:3001 (Grafana), :9091 (Prometheus) |
 
 ---
 
@@ -345,7 +345,7 @@ $0.03, disks ~$0.01. Paid from the $100 AWS Free-plan credits. After the evaluat
 |---|---|
 | Live app | https://51-20-121-119.sslip.io/ (HTTPS) and http://mandi-demo-nlb-624022b6948dd85c.elb.eu-north-1.amazonaws.com/ (AWS load balancer, HTTP) |
 | Nagios | http://51.20.121.119:8080/ (user `nagiosadmin`; password: `ansible-vault view ansible/group_vars/nagios_servers/vault.yml`) |
-| Grafana / Prometheus | `kubectl port-forward` (docs/DEPLOYMENT.md §7) → http://localhost:3000 / http://localhost:9090 |
+| Grafana / Prometheus | `kubectl port-forward` (docs/DEPLOYMENT.md §7) → http://localhost:3001 / http://localhost:9091 (own ports, so another project on 3000/9090 does not clash) |
 | Code on Windows | `D:\Mandi to market` (open with `code "D:\Mandi to market"`) |
 | File-by-file guide | `docs/FILE_GUIDE_FOR_VIVA.md` |
 | Viva questions + architecture | `docs/VIVA_GUIDE.md` |

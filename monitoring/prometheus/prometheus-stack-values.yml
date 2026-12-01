@@ -13,8 +13,8 @@
 #   helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
 #   helm install monitoring prometheus-community/kube-prometheus-stack --version 94.2.0 \
 #     --namespace monitoring -f monitoring/prometheus/prometheus-stack-values.yml
-# ACCESS (D9, nothing public):  kubectl port-forward -n monitoring svc/monitoring-grafana 3000:80
-#                               kubectl port-forward -n monitoring svc/monitoring-kube-prometheus-prometheus 9090:9090
+# ACCESS (D9, nothing public):  kubectl port-forward -n monitoring svc/monitoring-grafana 3001:80
+#                               kubectl port-forward -n monitoring svc/monitoring-kube-prometheus-prometheus 9091:9090
 # =====================================================================================================
 
 # ---------- Control-plane components we CANNOT scrape on EKS ----------
