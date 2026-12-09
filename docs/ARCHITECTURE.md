@@ -46,7 +46,7 @@ Prometheus/Grafana answer "how is it behaving over time?".
  GitHub (private repo) ──► GitHub Actions ──────┤  (IAM OIDC role, short-lived credentials)
                             test · build · push │
                                                 ▼
- AWS account 889038136425 (region eu-north-1, Stockholm)
+ AWS account 094828274591 (region eu-north-1, Stockholm)
  ┌──────────────────────────────────────── VPC ────────────────────────────────────────┐
  │  Public subnets (2 AZs)                     Private subnets (2 AZs)                 │
  │  ┌───────────────────────────────┐          ┌──────────────────────────────────┐   │

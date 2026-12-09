@@ -17,7 +17,7 @@ Statuses used: COMPLETE · IN PROGRESS · READY TO START · BLOCKED · NOT START
 |---|---|---|---|
 | 0 Repo setup and app hardening | COMPLETE | — | |
 | 1 Local tools | COMPLETE (2026-11-29: Docker Engine 29.10.1 + Compose v5.8.1 verified) | — | |
-| 2 AWS account and pricing | **COMPLETE** (2026-11-29: new account 889038136425, IAM user mandi-admin, readiness audit, vCPU quota 5→8 approved) | owner | ✅ |
+| 2 AWS account and pricing | **COMPLETE** (2026-11-29: new account 094828274591, IAM user mandi-admin, readiness audit, vCPU quota 5→8 approved) | owner | ✅ |
 | 3 Terraform code | **COMPLETE** (10 .tf files, fmt/validate, hand-written resources D13) | — | ✅ |
 | 4 Terraform plan review | **COMPLETE** (44 to create; owner approved; replacement plan for node type approved) | 2, 3 | ✅ |
 | 5 AWS resource creation | **COMPLETE** (45 resources; t3.medium refused by Free plan → 2 × c7i-flex.large) | 4 | ✅ |

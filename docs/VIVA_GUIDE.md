@@ -20,7 +20,7 @@ show metrics from inside, and **GitHub Actions** tests, builds and deploys every
  Developer (Windows 11 + WSL Ubuntu): git, docker, terraform, kubectl, helm, ansible, aws (profile mandi)
      │ git push (owner-approved)                         │ terraform / kubectl / helm / ansible
      ▼                                                    ▼
- GitHub ──► GitHub Actions ──(OIDC, temporary creds)──► AWS account 889038136425, eu-north-1 (Stockholm)
+ GitHub ──► GitHub Actions ──(OIDC, temporary creds)──► AWS account 094828274591, eu-north-1 (Stockholm)
             test → build → push → deploy
  ┌──────────────────────────────── VPC 10.20.0.0/16 (2 Availability Zones) ─────────────────────────────┐
  │ PUBLIC subnets 10.20.0.0/24, 10.20.1.0/24          PRIVATE subnets 10.20.10.0/24, 10.20.11.0/24      │
@@ -51,14 +51,14 @@ show metrics from inside, and **GitHub Actions** tests, builds and deploys every
 
 ## 4. How a request travels (traffic flow)
 
-### 4a. Live path today: https://51-20-121-119.sslip.io/ (Fallback B)
+### 4a. Live path today: https://51-21-223-207.sslip.io/ (Fallback B)
 
 AWS refuses to create load balancers for this new account (`OperationNotPermitted ... contact AWS Support`,
 an account-level restriction for accounts with little billing history). So the existing Nagios EC2, the only
 machine with a public IP, also works as the **public HTTPS reverse proxy** (decision and comparison:
 docs/PUBLIC_ACCESS_PLAN.md):
 
-1. Browser opens `https://51-20-121-119.sslip.io/`. The free DNS service sslip.io answers `51.20.121.119`
+1. Browser opens `https://51-21-223-207.sslip.io/`. The free DNS service sslip.io answers `51.21.223.207`
    (the name is the IP with dashes), which lets Let's Encrypt issue a real certificate without buying a domain.
 2. Security group: ports 80/443 are open to everyone, 8080 (Nagios) and 22 (SSH) only to the owner's IP.
 3. **Apache** terminates TLS with the Let's Encrypt certificate (renewed automatically by `certbot.timer`).
@@ -97,7 +97,7 @@ public IP must not change.
 ## 6. Security summary
 
 - Root user not used; IAM user `mandi-admin` via `aws login` (temporary credentials, no access keys).
-- Terraform refuses any account except 889038136425 (`allowed_account_ids`).
+- Terraform refuses any account except 094828274591 (`allowed_account_ids`).
 - Nodes and pods in private subnets; the only public entry is HTTPS on the reverse proxy (ports 80/443;
   80 only redirects); SSH (22) and the Nagios dashboard (8080, password) only from the owner's IP; the
   NodePort 31218 only from the proxy's security group; kubelet and NRPE never reachable from the internet.
@@ -159,6 +159,6 @@ public IP must not change.
 - *Why is the site behind the Nagios server and not a load balancer?* AWS blocked load balancer creation for
   the new account; Apache on the existing public EC2 gives HTTPS today at no extra cost; the NLB design stays
   ready and appears automatically once AWS Support lifts the block.
-- *How does HTTPS work without buying a domain?* sslip.io maps `51-20-121-119.sslip.io` to the IP; Let's Encrypt
+- *How does HTTPS work without buying a domain?* sslip.io maps `51-21-223-207.sslip.io` to the IP; Let's Encrypt
   proves control over HTTP port 80 (HTTP-01) and issues a 90-day certificate; `certbot.timer` renews it.
 - *How do you stop the cost?* `helm uninstall nginx-ingress` (removes the NLB), then `terraform destroy` (docs/DEPLOYMENT.md).

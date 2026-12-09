@@ -59,7 +59,7 @@ spec:
       containers:
         - name: backend
           # Image in ECR, tag = release version (immutable). GitHub Actions replaces the tag with the commit SHA.
-          image: 889038136425.dkr.ecr.eu-north-1.amazonaws.com/mandi-backend:1.1.1
+          image: 094828274591.dkr.ecr.eu-north-1.amazonaws.com/mandi-backend:1.1.1
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

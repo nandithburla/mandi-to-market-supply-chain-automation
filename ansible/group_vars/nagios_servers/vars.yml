@@ -26,7 +26,7 @@ nagios_packages:
   - python3-certbot-apache
 
 # ---------- Public HTTPS reverse proxy (Fallback B, docs/PUBLIC_ACCESS_PLAN.md) ----------
-# sslip.io is a public DNS service: "51-20-121-119.sslip.io" always resolves to 51.20.121.119, which gives
+# sslip.io is a public DNS service: "51-21-223-207.sslip.io" always resolves to 51.21.223.207, which gives
 # the server a hostname that Let's Encrypt can issue a certificate for (no domain purchase needed).
 # Built from the server's public IP, so it follows the IP automatically.
 public_hostname: "{{ ansible_host | replace('.', '-') }}.sslip.io"

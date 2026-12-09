@@ -51,7 +51,7 @@ Each install is explained before it runs; nothing is downloaded from unofficial 
 
 | Item | Where | Notes |
 |---|---|---|
-| AWS CLI profile `mandi` | `~/.aws/config` (+ `aws login` cache) | IAM user `mandi-admin`, account `889038136425`, region `eu-north-1`; short-lived credentials from `aws login --profile mandi --region eu-north-1 --remote`; **no access keys**, no `~/.aws/credentials`; root and old accounts never used |
+| AWS CLI profile `mandi` | `~/.aws/config` (+ `aws login` cache) | IAM user `mandi-admin`, account `094828274591`, region `eu-north-1`; short-lived credentials from `aws login --profile mandi --region eu-north-1 --remote`; **no access keys**, no `~/.aws/credentials`; root and old accounts never used |
 | kubeconfig | `~/.kube/config` (context `mandi-eks`) | `aws eks update-kubeconfig --name mandi-eks --region eu-north-1 --profile mandi --alias mandi-eks` (token via `aws eks get-token`, nothing stored long-term) |
 | SSH key for Ansible | `~/.ssh/mandi-nagios` (600) + `.pub` | ed25519; only the public key is uploaded by Terraform |
 | Terraform inputs | `terraform/terraform.tfvars` (git-ignored) | `admin_cidr` = your public IP /32 |

@@ -20,7 +20,7 @@ deployed on AWS through a complete, automated DevOps pipeline.**
 ![Prometheus](https://img.shields.io/badge/Prometheus-Grafana-E6522C?logo=prometheus&logoColor=white)
 ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-OIDC-2088FF?logo=githubactions&logoColor=white)
 
-**[🌐 Live demo](https://51-20-121-119.sslip.io/)** ·
+**[🌐 Live demo](https://51-21-223-207.sslip.io/)** ·
 [📖 Project explained](docs/PROJECT_EXPLAINED.md) ·
 [🚀 Deployment guide](docs/DEPLOYMENT.md) ·
 [🧪 Test results](docs/TESTING.md) ·
@@ -82,9 +82,9 @@ Deciding *where* and *when* to sell is hard:
 
 | What | Link |
 |---|---|
-| **Web application (HTTPS)** | https://51-20-121-119.sslip.io/ |
-| AWS Network Load Balancer (HTTP) | http://mandi-demo-nlb-624022b6948dd85c.elb.eu-north-1.amazonaws.com/ |
-| API health | https://51-20-121-119.sslip.io/api/health |
+| **Web application (HTTPS)** | https://51-21-223-207.sslip.io/ |
+| AWS Network Load Balancer (HTTP) | http://mandi-demo-nlb-af22c2b6233f678b.elb.eu-north-1.amazonaws.com/ |
+| API health | https://51-21-223-207.sslip.io/api/health |
 | Nagios / Grafana / Prometheus | private (owner's IP / `kubectl port-forward`), see [Monitoring](#-monitoring) |
 
 > The demo runs on paid AWS resources during the evaluation period and may be switched off afterwards.

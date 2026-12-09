@@ -2,7 +2,7 @@
 
 ## CURRENT STATUS: AWS deployment, 2026-11-29 ~10:15 UTC (supersedes everything below)
 
-Account `889038136425` ("Nandu", Free plan), region `eu-north-1`, profile `mandi` (IAM user `mandi-admin`).
+Account `094828274591` ("Nandu", Free plan), region `eu-north-1`, profile `mandi` (IAM user `mandi-admin`).
 Evidence for every line: `docs/TESTING.md` §4.
 
 | Component | Status | Detail |
@@ -13,10 +13,10 @@ Evidence for every line: `docs/TESTING.md` §4.
 | ECR | **PASS** | `mandi-backend:1.0.0`, `mandi-frontend:1.0.0` (immutable, scanned on push) |
 | App on EKS (namespace `mandi`) | **PASS** | backend 2/2, frontend 2/2, ingress routing, DB healthy; e2e suite 39/39 |
 | F5 NGINX Ingress Controller | **PASS** (in cluster) | 2/2 pods, routing verified through the controller |
-| **Public Network Load Balancer** | **PASS (since 02:58 UTC)** | AWS lifted the restriction; `mandi-demo-nlb` created automatically: http://mandi-demo-nlb-624022b6948dd85c.elb.eu-north-1.amazonaws.com/ |
+| **Public Network Load Balancer** | **PASS (since 02:58 UTC)** | AWS lifted the restriction; `mandi-demo-nlb` created automatically: http://mandi-demo-nlb-af22c2b6233f678b.elb.eu-north-1.amazonaws.com/ |
 | ~~Load balancer (old row)~~ | superseded | AWS: `OperationNotPermitted: This AWS account currently does not support creating load balancers. For more information, please contact AWS Support.` The Service stays `<pending>`; the controller retries automatically, so the NLB appears **without any further command** once AWS enables load balancers |
-| **Public application URL** | **PASS: https://51-20-121-119.sslip.io/** | Fallback B (approved): Apache reverse proxy + Let's Encrypt on the Nagios EC2 → NodePort 31218 on both nodes → F5 NGINX Ingress; public e2e 33/33 from outside AWS (docs/TESTING.md §5, docs/PUBLIC_ACCESS_PLAN.md) |
-| Nagios (Ansible) | **PASS** | **http://51.20.121.119:8080/** (your IP only, user `nagiosadmin`, password in Ansible Vault); 4 hosts UP, 19/19 services OK incl. 6 public HTTPS checks + certificate expiry |
+| **Public application URL** | **PASS: https://51-21-223-207.sslip.io/** | Fallback B (approved): Apache reverse proxy + Let's Encrypt on the Nagios EC2 → NodePort 31218 on both nodes → F5 NGINX Ingress; public e2e 33/33 from outside AWS (docs/TESTING.md §5, docs/PUBLIC_ACCESS_PLAN.md) |
+| Nagios (Ansible) | **PASS** | **http://51.21.223.207:8080/** (your IP only, user `nagiosadmin`, password in Ansible Vault); 4 hosts UP, 19/19 services OK incl. 6 public HTTPS checks + certificate expiry |
 | AI assistant (improved) | **PASS** | conversational, date-coverage aware, new turnover/season/crop/coverage tools; 198 tests + eval 34/34; OpenRouter key live via Secret `mandi-openrouter` (model ERNIE 5.5 Flash free, 50 calls/day), database fallback verified; backend 1.1.1 / frontend 1.1.0 |
 | Prometheus + Grafana | **PASS** | 21/21 targets up, real data, dashboard `mandi-overview`, real alert fired and resolved; access via `kubectl port-forward` |
 | GitHub Actions | **PASS** | pushed (`72ada04`, `5fc7561`); CI/CD run #2 fully successful: tests, Docker checks, OIDC → ECR push → EKS rollout → verified; infrastructure checks pass (docs/TESTING.md §7) |
@@ -28,7 +28,7 @@ EBS 60 GB $0.007, ECR storage ≈ $0. Free plan credits: $100 (balance shown in 
 
 **Owner actions needed:**
 1. **AWS Support case** (optional now that the HTTPS fallback works; Billing/Account support is free on every plan): console → Support Center → Create case →
-   *Account and billing* → ask to enable Elastic Load Balancing for account 889038136425 in eu-north-1
+   *Account and billing* → ask to enable Elastic Load Balancing for account 094828274591 in eu-north-1
    (message text in the final report). Nothing else changes when it is enabled.
 2. After the NLB exists: `cd ansible && ansible-playbook site.yml` (adds the NLB checks to Nagios; the HTTPS proxy can then stay or be rolled back, docs/PUBLIC_ACCESS_PLAN.md).
    **Single point of failure:** do not stop the Nagios EC2 during the evaluation (public site + monitoring run there; a stop/start changes the IP and URL).

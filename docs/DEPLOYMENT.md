@@ -2,7 +2,7 @@
 
 All commands run in **WSL Ubuntu** from the repository root
 `~/projects/mandi-to-market-supply-chain-automation`, with AWS CLI profile **`mandi`**
-(IAM user `mandi-admin`, account `889038136425`, region `eu-north-1`). Never use root, never use old credentials.
+(IAM user `mandi-admin`, account `094828274591`, region `eu-north-1`). Never use root, never use old credentials.
 
 ## 0. Prerequisites (once)
 
@@ -36,7 +36,7 @@ kubectl get nodes -o wide      # 2 nodes Ready, version v1.37.x
 ## 3. Images → ECR (first deployment from WSL; later GitHub Actions does this)
 
 ```bash
-REGISTRY=889038136425.dkr.ecr.eu-north-1.amazonaws.com
+REGISTRY=094828274591.dkr.ecr.eu-north-1.amazonaws.com
 TAG=1.0.0                                            # immutable tag; CI uses the commit SHA
 docker build -f docker/backend.Dockerfile  -t $REGISTRY/mandi-backend:$TAG  app/backend
 docker build -f docker/frontend.Dockerfile -t $REGISTRY/mandi-frontend:$TAG .
@@ -112,7 +112,7 @@ curl -s https://$H/api/health                 # "status":"healthy" (certificate 
 ssh -i ~/.ssh/mandi-nagios ubuntu@$(terraform -chdir=../terraform output -raw nagios_public_ip) sudo certbot renew --dry-run
 cd ..
 ```
-**Public URL: https://51-20-121-119.sslip.io/** (name = public IP with dashes + `.sslip.io`).
+**Public URL: https://51-21-223-207.sslip.io/** (name = public IP with dashes + `.sslip.io`).
 Certificate renewal is automatic (`certbot.timer`); Nagios alerts 21/7 days before expiry.
 If the Nagios instance is stopped/started its public IP (and therefore the URL) changes: re-run the playbook.
 

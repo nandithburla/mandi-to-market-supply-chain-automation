@@ -10,7 +10,7 @@ code "D:\Mandi to market"
 ```
 If `code` is not recognised: open VS Code → **File → Open Folder…** → `D:\Mandi to market`.
 Useful shortcuts: **Ctrl+P** (type a file name to open it), **Ctrl+Shift+F** (search the whole project),
-**Ctrl+Shift+E** (file tree). The live app is at **https://51-20-121-119.sslip.io/**.
+**Ctrl+Shift+E** (file tree). The live app is at **https://51-21-223-207.sslip.io/**.
 
 How the pieces fit (one sentence): the **React frontend** calls the **FastAPI backend** under `/api`; the backend
 reads the **read-only SQLite database** inside its Docker image; the **AI assistant** picks one database tool and
@@ -165,10 +165,10 @@ explanation + likely questions) · `DECISIONS.md` · `DEVELOPMENT_PLAN.md` · `S
 
 ## Demo script (5 minutes)
 
-1. Open **https://51-20-121-119.sslip.io/** → Executive Overview (real KPIs from the database).
+1. Open **https://51-21-223-207.sslip.io/** → Executive Overview (real KPIs from the database).
 2. AI Agri Assistant: "Hello" → "Which mandi has the highest wheat arrivals?" → "what about rice?" →
    "Which mandi had the highest turnover in 2025?" (honest coverage answer) → "yes".
    Point at the **AI / Database** badge and explain the number check (`agent/grounding.py`).
 3. VS Code: `app/backend/agent/assistant.py` (the flow), `agent/tools/market_value.py` (one parameterised SQL tool).
 4. Infrastructure: `terraform/eks.tf`, `kubernetes/backend-deployment.yml`, `ansible/roles/nagios/tasks/main.yml`.
-5. Monitoring: Nagios http://51.20.121.119:8080/ (your IP), Grafana via `kubectl port-forward` (docs/DEPLOYMENT.md §7).
+5. Monitoring: Nagios http://51.21.223.207:8080/ (your IP), Grafana via `kubectl port-forward` (docs/DEPLOYMENT.md §7).

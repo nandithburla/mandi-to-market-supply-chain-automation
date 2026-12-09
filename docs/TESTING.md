@@ -108,7 +108,7 @@ against the live cluster: both OK. Workflow run results: see `docs/reports/PROJE
 | Container pre-test (ubuntu:26.04) | `apache2ctl configtest`: Syntax OK; `nagios4 -v`: 4 hosts, 19 services, 0 errors |
 | Ansible (1st run) | ok=42, changed=18, failed=0: Nagios validated, Apache configtest, DNS + HTTP-01 pre-checks, certificate issued, HTTPS proof from the internet |
 | Ansible (2nd run) | ok=39, **changed=0** (idempotent) |
-| Certificate | CN/SAN `51-20-121-119.sslip.io`, Let's Encrypt YE1, 2026-11-29 → **2027-02-27**, `Verify return code: 0 (ok)` |
+| Certificate | CN/SAN `51-21-223-207.sslip.io`, Let's Encrypt YE1, 2026-11-29 → **2027-02-27**, `Verify return code: 0 (ok)` |
 | Renewal | `certbot renew --dry-run`: all simulated renewals succeeded; `certbot.timer` enabled + active; renew hook reloads Apache |
 
 Stage 6 suite (`stage6_e2e.sh`): **33/33 PASS**: HTTP→HTTPS 301 (path + query kept, also for the raw IP); HTTPS with
@@ -151,5 +151,5 @@ triggered the run (check with `kubectl get pods -n mandi -o wide`).
 
 Note: commit IDs in this document are the IDs after the 2026-11-29 history clean-up (commit messages
 rewritten). The GitHub Actions run history still lists the original IDs: 61b004e = 72ada04, 1068b15 = 5fc7561.
-Load balancer: `http://mandi-demo-nlb-624022b6948dd85c.elb.eu-north-1.amazonaws.com/` → 200, `/api/health` database healthy; the HTTPS URL https://51-20-121-119.sslip.io/ → 200.
+Load balancer: `http://mandi-demo-nlb-af22c2b6233f678b.elb.eu-north-1.amazonaws.com/` → 200, `/api/health` database healthy; the HTTPS URL https://51-21-223-207.sslip.io/ → 200.
 Nagios after re-running Ansible: **5 hosts UP, 23/23 services OK** (4 new checks through the NLB).

@@ -1,6 +1,6 @@
 # Mandi-to-Market Supply Chain Automation: the complete project, explained
 
-DEVOPS 3 / INT 333 · Owner: Nandith Burla · Live: https://51-20-121-119.sslip.io/
+DEVOPS 3 / INT 333 · Owner: Nandith Burla · Live: https://51-21-223-207.sslip.io/
 
 ---
 
@@ -12,13 +12,13 @@ DEVOPS 3 / INT 333 · Owner: Nandith Burla · Live: https://51-20-121-119.sslip.
 | Docker images + Docker Compose (local) | ✅ complete |
 | Terraform: AWS infrastructure (VPC, EKS, ECR, IAM, Nagios EC2, …) | ✅ created and running |
 | Kubernetes on EKS (app, ingress, Helm add-ons) | ✅ running, 39/39 end-to-end tests |
-| Public HTTPS URL | ✅ https://51-20-121-119.sslip.io/ (via Apache reverse proxy, see §10.6) |
+| Public HTTPS URL | ✅ https://51-21-223-207.sslip.io/ (via Apache reverse proxy, see §10.6) |
 | Ansible + Nagios | ✅ 4 hosts UP, 19/19 checks OK |
 | Prometheus + Grafana | ✅ 21/21 targets up, dashboard, real alert tested |
 | AI assistant with OpenRouter LLM | ✅ live (free model, 50 calls/day, database fallback) |
 | Documentation + viva guides + D:\ copy | ✅ complete |
 | **GitHub Actions CI/CD** | ✅ pushed; pipeline run fully successful (tests → Docker checks → OIDC → ECR → EKS rollout → verified); the live pods run the CI-built images |
-| **AWS Network Load Balancer** | ✅ AWS lifted the restriction; the NLB was created automatically: http://mandi-demo-nlb-624022b6948dd85c.elb.eu-north-1.amazonaws.com/ (HTTP). The HTTPS URL via the reverse proxy stays |
+| **AWS Network Load Balancer** | ✅ AWS lifted the restriction; the NLB was created automatically: http://mandi-demo-nlb-af22c2b6233f678b.elb.eu-north-1.amazonaws.com/ (HTTP). The HTTPS URL via the reverse proxy stays |
 | **Git** | ✅ committed and pushed to GitHub (`72ada04`, `5fc7561`, docs) |
 | Known small issue (N1) | the dashboard Weather page sums rainfall over sensors (correlation 0.61) while the assistant uses per-reading rainfall (−0.03); both are real calculations, different method |
 
@@ -206,7 +206,7 @@ Locally the same structure runs with Docker Compose: `docker/gateway-nginx.conf`
 ### 10.1 Development environment: Windows 11 + WSL Ubuntu
 All work happens in **WSL Ubuntu** (`~/projects/mandi-to-market-supply-chain-automation`): git, gh, Docker Engine,
 Terraform, AWS CLI, kubectl, Helm, Ansible, Node, Python. AWS access: IAM user **mandi-admin** via `aws login`
-(short-lived credentials, no access keys); account **889038136425**, region **eu-north-1 (Stockholm)**.
+(short-lived credentials, no access keys); account **094828274591**, region **eu-north-1 (Stockholm)**.
 
 ### 10.2 The flow, step by step
 
@@ -229,13 +229,13 @@ Terraform, AWS CLI, kubectl, Helm, Ansible, Node, Python. AWS access: IAM user *
 | Tool | Files | What it created / does |
 |---|---|---|
 | **Docker** | `docker/backend.Dockerfile`, `frontend.Dockerfile`, `frontend-nginx.conf`, `docker-compose.yml`, `gateway-nginx.conf`, `*.dockerignore` | 2 images: backend (Python 3.14 slim, user 10001, database inside, health check) and frontend (Node build → unprivileged nginx, user 101); local stack with read-only containers |
-| **Terraform** | `terraform/provider.tf`, `variables.tf`, `main.tf` | AWS provider 6.74, account lock (only 889038136425), tags, names |
+| **Terraform** | `terraform/provider.tf`, `variables.tf`, `main.tf` | AWS provider 6.74, account lock (only 094828274591), tags, names |
 | | `networking.tf` | VPC 10.20.0.0/16, 2 public + 2 private subnets in eu-north-1a/1b, Internet Gateway, 1 NAT gateway + Elastic IP, route tables |
 | | `security-groups.tf` | firewalls: SSH + Nagios UI (8080) only from your IP, 80/443 public, NodePort 31218 only from the Nagios server, ping + node-exporter for Nagios |
 | | `iam.tf` + `policies/` | roles: EKS cluster, worker nodes (pull-only ECR), AWS LB Controller (Pod Identity), GitHub Actions deploy role (OIDC, this repo's `main` branch only) |
 | | `eks.tf` | EKS cluster **mandi-eks** (Kubernetes 1.37, standard support), managed node group **2 × c7i-flex.large**, Pod Identity add-on, GitHub access entry (namespace `mandi` only) |
 | | `ecr.tf` | ECR repositories `mandi-frontend`, `mandi-backend` (immutable tags, scan on push, keep 10) |
-| | `nagios-server.tf` | Nagios EC2 **t3.small** (Ubuntu 26.04, public IP 51.20.121.119, encrypted disk, IMDSv2) + SSH key pair |
+| | `nagios-server.tf` | Nagios EC2 **t3.small** (Ubuntu 26.04, public IP 51.21.223.207, encrypted disk, IMDSv2) + SSH key pair |
 | | `outputs.tf` | cluster name, ECR URLs, Nagios IP, deploy role ARN |
 | | `terraform.tfstate` (local, git-ignored) | Terraform's record of the **49 resources** it manages (needed to change/destroy them) |
 | **Amazon ECR** | — | stores the images; EKS nodes pull them with IAM |
@@ -266,7 +266,7 @@ VPC CNI ×2, kube-proxy ×2, Pod Identity agent ×2.
 ### 10.6 Why the site goes through the Nagios server (problem solved during deployment)
 AWS refused to create the load balancer: *"This AWS account currently does not support creating load balancers"*
 (a restriction on new accounts, lifted only by AWS Support). Instead of waiting, the existing public Nagios EC2 runs
-an **Apache reverse proxy with a free Let's Encrypt certificate** for `51-20-121-119.sslip.io` (sslip.io maps the
+an **Apache reverse proxy with a free Let's Encrypt certificate** for `51-21-223-207.sslip.io` (sslip.io maps the
 name to the IP). Apache spreads requests over both worker nodes (port 31218), the certificate renews automatically,
 and only ports 80 (redirect) and 443 are public. Trade-off: that EC2 is a single point of failure.
 
@@ -280,7 +280,7 @@ and only ports 80 (redirect) and 443 are public. Trade-off: that EC2 is a single
 | How | active checks every 1–5 min → OK/WARNING/CRITICAL | scrapes metrics every 30 s, stores 4 days |
 | Examples | HTTPS home page, `/api/health` healthy, certificate expiry, node CPU/memory/disk, NodePort per node | pod CPU/memory, restarts, requests/s, node usage |
 | Alerts | web UI states | `MandiBackendDown`, `MandiFrontendDown`, replicas unavailable, restarts (tested: fired and cleared) |
-| Access | http://51.20.121.119:8080/ (your IP + password) | `kubectl port-forward` → http://localhost:3001 (Grafana), :9091 (Prometheus) |
+| Access | http://51.21.223.207:8080/ (your IP + password) | `kubectl port-forward` → http://localhost:3001 (Grafana), :9091 (Prometheus) |
 
 ---
 
@@ -343,8 +343,8 @@ $0.03, disks ~$0.01. Paid from the $100 AWS Free-plan credits. After the evaluat
 
 | What | Where |
 |---|---|
-| Live app | https://51-20-121-119.sslip.io/ (HTTPS) and http://mandi-demo-nlb-624022b6948dd85c.elb.eu-north-1.amazonaws.com/ (AWS load balancer, HTTP) |
-| Nagios | http://51.20.121.119:8080/ (user `nagiosadmin`; password: `ansible-vault view ansible/group_vars/nagios_servers/vault.yml`) |
+| Live app | https://51-21-223-207.sslip.io/ (HTTPS) and http://mandi-demo-nlb-af22c2b6233f678b.elb.eu-north-1.amazonaws.com/ (AWS load balancer, HTTP) |
+| Nagios | http://51.21.223.207:8080/ (user `nagiosadmin`; password: `ansible-vault view ansible/group_vars/nagios_servers/vault.yml`) |
 | Grafana / Prometheus | `kubectl port-forward` (docs/DEPLOYMENT.md §7) → http://localhost:3001 / http://localhost:9091 (own ports, so another project on 3000/9090 does not clash) |
 | Code on Windows | `D:\Mandi to market` (open with `code "D:\Mandi to market"`) |
 | File-by-file guide | `docs/FILE_GUIDE_FOR_VIVA.md` |

@@ -50,7 +50,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: frontend
-          image: 889038136425.dkr.ecr.eu-north-1.amazonaws.com/mandi-frontend:1.1.0
+          image: 094828274591.dkr.ecr.eu-north-1.amazonaws.com/mandi-frontend:1.1.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

@@ -30,10 +30,10 @@ All commands: WSL, repository root, profile `mandi`.
 | Symptom | Likely cause | Check | Fix |
 |---|---|---|---|
 | `CreateLoadBalancer ... OperationNotPermitted: This AWS account currently does not support creating load balancers` | account-level AWS restriction on new/Free-plan accounts | `kubectl describe svc nginx-ingress-controller -n nginx-ingress` (events) | AWS Support case (Account and billing); meanwhile the reverse proxy serves the public URL; the NLB appears automatically later |
-| https://51-20-121-119.sslip.io/ does not open at all | Nagios EC2 stopped, or its public IP changed after stop/start | `aws ec2 describe-instances ... PublicIpAddress` | start it; if the IP changed: update `inventory.ini`, re-run `ansible-playbook site.yml` (new hostname + certificate) |
+| https://51-21-223-207.sslip.io/ does not open at all | Nagios EC2 stopped, or its public IP changed after stop/start | `aws ec2 describe-instances ... PublicIpAddress` | start it; if the IP changed: update `inventory.ini`, re-run `ansible-playbook site.yml` (new hostname + certificate) |
 | `502 Proxy Error` | both NodePorts unreachable: nodes replaced (new IPs), ingress pods down, or SG rule 31218 missing | Nagios "Ingress NodePort 31218" checks; `curl http://<node-ip>:31218/api/health` from the Nagios server | re-run the playbook (re-discovers node IPs); `kubectl get pods -n nginx-ingress`; `terraform plan` |
 | `504 Gateway Timeout` on an AI question | answer took longer than 120 s | `/var/log/apache2/mandi-public-error.log` | `ProxyTimeout 120` must stay at least the Ingress timeout (120 s) |
 | Browser certificate warning | certificate expired / renewal failed, or the raw IP was used with https | Nagios "TLS certificate validity"; `sudo certbot certificates` | `sudo certbot renew` (needs port 80 open publicly); always use the sslip.io name |
 | Let's Encrypt validation fails | port 80 not public, the name does not resolve to the IP, or a rate limit | playbook "Pre-check 1/2" tasks show which | fix the SG rule or name; wait for the rate-limit window (never bypass validation) |
-| Nagios dashboard not reachable | it moved to port 8080 (admin IP only) | `http://51.20.121.119:8080/` | if your home IP changed: update `admin_cidr`, `terraform plan`, apply |
-| `http://51.20.121.119/nagios4` redirects to the app | intended: Nagios is never served on the public ports | — | use port 8080 |
+| Nagios dashboard not reachable | it moved to port 8080 (admin IP only) | `http://51.21.223.207:8080/` | if your home IP changed: update `admin_cidr`, `terraform plan`, apply |
+| `http://51.21.223.207/nagios4` redirects to the app | intended: Nagios is never served on the public ports | — | use port 8080 |

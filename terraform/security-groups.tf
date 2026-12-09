@@ -57,7 +57,7 @@ resource "aws_vpc_security_group_ingress_rule" "nagios_app_http_public" {
   to_port           = 80
 }
 
-# Port 443 for everyone: the public application URL https://51-20-121-119.sslip.io/
+# Port 443 for everyone: the public application URL https://51-21-223-207.sslip.io/
 resource "aws_vpc_security_group_ingress_rule" "nagios_app_https_public" {
   security_group_id = aws_security_group.nagios.id
   description       = "Public HTTPS application access (Apache reverse proxy)"

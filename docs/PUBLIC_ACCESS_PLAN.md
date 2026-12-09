@@ -1,7 +1,7 @@
 # Public access: why, what was built, how to operate and roll back
 
 **Status (2026-11-29 ~01:45 UTC): IMPLEMENTED.** The owner approved **Fallback B + HTTPS**.
-**Public URL: https://51-20-121-119.sslip.io/** · Nagios dashboard: http://51.20.121.119:8080/ (admin IP only).
+**Public URL: https://51-21-223-207.sslip.io/** · Nagios dashboard: http://51.21.223.207:8080/ (admin IP only).
 Sections 1–4 below are the investigation and the decision; section 5 is what was implemented and tested.
 
 ## 1. What exactly is blocked (evidence)
@@ -25,7 +25,7 @@ No case was created by this project. Check **AWS console → Support Center → 
 |---|---|
 | Public subnets 10.20.0.0/24, 10.20.1.0/24 | route `0.0.0.0/0 → igw`; no auto public IPs |
 | Private subnets 10.20.10.0/24, 10.20.11.0/24 | route `0.0.0.0/0 → NAT`; worker nodes 10.20.10.231, 10.20.11.37 (**no public IPs**) |
-| Nagios EC2 | t3.small, public subnet, **public IP 51.20.121.119**, Apache already installed, 2 vCPU, ~1.4 GiB free RAM |
+| Nagios EC2 | t3.small, public subnet, **public IP 51.21.223.207**, Apache already installed, 2 vCPU, ~1.4 GiB free RAM |
 | Nagios SG | 22 and 80 from 117.251.86.155/32 only |
 | EKS cluster SG (nodes) | all traffic between members; from Nagios SG only ICMP + 9100 (node-exporter) |
 | Ingress Service | type LoadBalancer (pending), **NodePort 31218** (HTTP), `externalTrafficPolicy: Local`, 1 ingress pod on **each** node |
@@ -37,7 +37,7 @@ No case was created by this project. Check **AWS console → Support Center → 
 | | **A. Preferred: AWS lifts the restriction → NLB** | **B. Fallback (recommended now): reverse proxy on the existing Nagios EC2** | C. Separate proxy EC2 (t3.micro) | D. Nodes in public subnets / NodePort on the internet |
 |---|---|---|---|---|
 | What changes | nothing (open a Support case) | 3 new SG rules + Apache proxy config via Ansible | new EC2 + public IP + SG + Apache | recreate node group in public subnets, public IPs on nodes |
-| Public URL | `http://<nlb>.elb.eu-north-1.amazonaws.com/` | `http://51.20.121.119/` | `http://<new IP>/` | `http://<node IP>:31218/` |
+| Public URL | `http://<nlb>.elb.eu-north-1.amazonaws.com/` | `http://51.21.223.207/` | `http://<new IP>/` | `http://<node IP>:31218/` |
 | Extra cost | NLB ≈ $0.034/h | **$0** (existing instance/IP; SG rules free) | ≈ $0.016/h | ≈ $0.01/h |
 | Time to live | unknown (Basic support: hours to days) | ~15 min after approval | ~25 min | ~15 min, but recreates resources |
 | Security | best (managed, 2 AZs) | good: only port 80 public; Nagios UI moved to port 8080 for your IP only; nodes accept 31218 **only from the Nagios SG**; kubelet/API not exposed | good, and monitoring separated from the entry point | **poor**: nodes directly on the internet |
@@ -69,11 +69,11 @@ Expected plan: **3 to add, 0 to change, 0 to destroy.**
 - public vhost `*:80`: `ProxyPass / balancer://mandi-ingress/` with one `BalancerMember http://<node-ip>:31218`
   per discovered worker node (`retry=10`, `connectiontimeout=3`), `ProxyTimeout 120` (AI worst case), `X-Forwarded-*`
   headers, `ServerTokens Prod`; `/nagios4` not served on port 80;
-- Nagios checks: web UI on 8080; the 4 website checks point to the public URL `http://51.20.121.119/`;
+- Nagios checks: web UI on 8080; the 4 website checks point to the public URL `http://51.21.223.207/`;
 - automatically switches the website checks to the NLB once it exists.
 
-**Optional HTTPS (separate approval):** free certificate from Let's Encrypt for the name `51-20-121-119.sslip.io`
-(a public DNS service that maps the name to the IP) with `certbot --apache` → `https://51-20-121-119.sslip.io/`.
+**Optional HTTPS (separate approval):** free certificate from Let's Encrypt for the name `51-21-223-207.sslip.io`
+(a public DNS service that maps the name to the IP) with `certbot --apache` → `https://51-21-223-207.sslip.io/`.
 Needs one more SG rule (443 public), the `certbot` package, and depends on two external free services.
 
 **Tests after applying:** public URL from the internet (`/`, `/risk`, `/api/health`, assistant), port 8080
@@ -88,8 +88,8 @@ unaffected throughout. When the NLB appears, the fallback can be removed or kept
 ### Traffic flow
 
 ```
-Visitor (anywhere) ──HTTPS 443──► Nagios EC2 51.20.121.119 (public subnet, Apache)
-                                   │  TLS ends here (Let's Encrypt certificate for 51-20-121-119.sslip.io)
+Visitor (anywhere) ──HTTPS 443──► Nagios EC2 51.21.223.207 (public subnet, Apache)
+                                   │  TLS ends here (Let's Encrypt certificate for 51-21-223-207.sslip.io)
                                    │  mod_proxy_balancer: round-robin, 120 s timeout, X-Forwarded-* headers
                                    ├──HTTP──► 10.20.10.231:31218 (worker node AZ-a) ─┐  NodePort of the
                                    └──HTTP──► 10.20.11.37:31218  (worker node AZ-b) ─┤  F5 NGINX Ingress
@@ -129,10 +129,10 @@ Modules: proxy, proxy_http, proxy_balancer, lbmethod_byrequests, slotmem_shm, re
 (+ cgid/auth for Nagios). `ServerTokens Prod`. `apache2ctl configtest` runs before every restart.
 
 ### HTTPS: Let's Encrypt
-- Hostname `51-20-121-119.sslip.io` (sslip.io: free public DNS that maps the name to the IP; checked by Ansible before requesting).
+- Hostname `51-21-223-207.sslip.io` (sslip.io: free public DNS that maps the name to the IP; checked by Ansible before requesting).
 - `certbot certonly --webroot` (HTTP-01; Ansible first proves port 80 is reachable from the internet), no e-mail sent,
   deploy hook `systemctl reload apache2`.
-- Certificate: CN/SAN `51-20-121-119.sslip.io`, issuer Let's Encrypt **YE1**, valid **2026-11-29 → 2027-02-27**.
+- Certificate: CN/SAN `51-21-223-207.sslip.io`, issuer Let's Encrypt **YE1**, valid **2026-11-29 → 2027-02-27**.
 - Renewal: `certbot.timer` (twice daily; renews within 30 days of expiry) enabled + active; **`certbot renew --dry-run`: all simulated renewals succeeded**.
 - Nagios warns 21 days / goes critical 7 days before expiry.
 
@@ -150,6 +150,6 @@ Modules: proxy, proxy_http, proxy_balancer, lbmethod_byrequests, slotmem_shm, re
 ### Rollback (back to "private only")
 1. `ansible`: `sudo a2dissite mandi-public-proxy && sudo systemctl reload apache2` on the server (or revert the role).
 2. Terraform: remove the four rules from `security-groups.tf` → `terraform plan` (expect 4 to destroy) → apply with approval.
-3. Optional: `sudo certbot delete --cert-name 51-20-121-119.sslip.io`.
+3. Optional: `sudo certbot delete --cert-name 51-21-223-207.sslip.io`.
 The NLB path (preferred design) is independent: once AWS allows load balancers, the NLB is created automatically and
 can replace this proxy.
