@@ -20,7 +20,7 @@ deployed on AWS through a complete, automated DevOps pipeline.**
 ![Prometheus](https://img.shields.io/badge/Prometheus-Grafana-E6522C?logo=prometheus&logoColor=white)
 ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-OIDC-2088FF?logo=githubactions&logoColor=white)
 
-**[🌐 Live demo](https://51-21-223-207.sslip.io/)** ·
+**[🌐 Live demo (now offline)](#-live-demo)** ·
 [📖 Project explained](docs/PROJECT_EXPLAINED.md) ·
 [🚀 Deployment guide](docs/DEPLOYMENT.md) ·
 [🧪 Test results](docs/TESTING.md) ·
@@ -29,6 +29,16 @@ deployed on AWS through a complete, automated DevOps pipeline.**
 <sub>DEVOPS 3 (INT 333) university project · Author: <b>Nandith Burla</b> (<a href="https://github.com/nandithburla">@nandithburla</a>)</sub>
 
 </div>
+
+> [!NOTE]
+> **Project status: completed. The AWS deployment was deleted on 11 December 2026 to stop cloud charges.**
+> The project ran live on AWS (EKS, Nagios, Prometheus/Grafana, public HTTPS link) and passed all end-to-end
+> checks. Running it cost about $10 per day, so after the project was completed I removed every AWS resource
+> (`helm uninstall` for the add-ons, then `terraform destroy` for all 48 resources) and turned off the GitHub
+> Actions workflows. The live links below no longer respond.
+> All code, Dockerfiles, Terraform, Kubernetes, Ansible and monitoring files are still in this repository, so the
+> whole system can be rebuilt in about 30–40 minutes with [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+> (it would get a new public IP, so a new link).
 
 ---
 
@@ -80,14 +90,17 @@ Deciding *where* and *when* to sell is hard:
 
 ## 🌐 Live demo
 
-| What | Link |
+> **Offline since 11 December 2026.** These links worked while the project was deployed; the AWS resources behind
+> them have been deleted to stop charges (see [Cost and clean-up](#-cost-and-clean-up)).
+
+| What | Link (no longer active) |
 |---|---|
 | **Web application (HTTPS)** | https://51-21-223-207.sslip.io/ |
 | AWS Network Load Balancer (HTTP) | http://mandi-demo-nlb-af22c2b6233f678b.elb.eu-north-1.amazonaws.com/ |
 | API health | https://51-21-223-207.sslip.io/api/health |
 | Nagios / Grafana / Prometheus | private (owner's IP / `kubectl port-forward`), see [Monitoring](#-monitoring) |
 
-> The demo runs on paid AWS resources during the evaluation period and may be switched off afterwards.
+> The demo ran on paid AWS resources during the project period and was switched off after completion.
 
 ---
 
@@ -482,6 +495,18 @@ Running cost is about **$0.41 per hour (~$10 per day)** in eu-north-1:
 
 To stop all charges, uninstall the ingress controller (removes the load balancer) and then run `terraform destroy`;
 the exact order is in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#stop--destroy-after-the-demonstration-owner-approval-required).
+
+**Done on 11 December 2026 (project completed):**
+
+1. `helm uninstall nginx-ingress`: the AWS Network Load Balancer was deleted first, so it could not be left behind.
+2. `helm uninstall monitoring` and `helm uninstall aws-load-balancer-controller`.
+3. `terraform destroy`: all 48 resources removed (EKS cluster and nodes, Nagios EC2, NAT gateway, VPC, ECR
+   repositories with their images, IAM roles and the GitHub OIDC deploy role).
+4. Checked in the AWS account: no clusters, instances, NAT gateways, load balancers, disks or public IPs left.
+5. GitHub Actions workflows disabled, because there is no cluster to deploy to any more.
+
+**Current running cost: $0.** To bring the project back, follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and
+re-enable the workflows in the repository's Actions tab.
 
 ---
 
